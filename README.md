@@ -11,7 +11,7 @@ no model has been evaluated on it yet.
 A benchmark built from fixes that upstream maintainers merged, in the layer between
 applications and LLM providers: streaming and tool calls, token and cost accounting, provider
 API compatibility, retired model defaults, finish and stop reasons. The corpus is
-[`merge-log-data`](https://github.com/pcbeingused333/merge-log-data): 1,488 merged pull requests in 369 repositories, with the diff of every one.
+[`merge-log-data`](https://github.com/pcbeingused33/merge-log-data): 1,488 merged pull requests in 369 repositories, with the diff of every one.
 
 The point is the label. An instance is not "something that looked wrong to me", it is a change a
 maintainer accepted, with the test that goes with it, in five languages.

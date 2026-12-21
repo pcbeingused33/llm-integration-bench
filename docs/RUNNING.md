@@ -62,8 +62,8 @@ which node pnpm
 
 ```sh
 mkdir -p ~/bench-run && cd ~/bench-run
-git clone https://github.com/pcbeingused333/llm-integration-bench
-git clone --depth 1 https://github.com/pcbeingused333/merge-log-data
+git clone https://github.com/pcbeingused33/llm-integration-bench
+git clone --depth 1 https://github.com/pcbeingused33/merge-log-data
 git -C merge-log-data fetch --depth 1 origin 52780cead917ca3e965ddb45dc176db93c1f986c
 git -C merge-log-data checkout -q FETCH_HEAD
 cd llm-integration-bench

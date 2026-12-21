@@ -28,7 +28,7 @@ code half applied, each result repeated once. A line has:
 | `repeated_on_both_sides` | Whether both results held on a second run (true for all 625) |
 
 The manifest does not copy the patches. Each instance's diff is in
-[`merge-log-data`](https://github.com/pcbeingused333/merge-log-data) at
+[`merge-log-data`](https://github.com/pcbeingused33/merge-log-data) at
 `fixes/<owner>/<repo>/<number>.json`, which also records which files are tests. The base commit is
 found by fetching `refs/pull/<number>/head` for `pull request branch` bases, or the upstream default
 branch around the merge for the others. `scripts/reproduce.py` does exactly this.
