@@ -2,5 +2,6 @@
  "LottieFiles/dotlottie-web": {"after": [["npx", "playwright", "install", "--with-deps", "chromium"]]},
  "StarTrail-org/LEANN": {"package": {"tests": "packages/leann-core"}},
  "heymrun/heym": {"env": {"ENCRYPTION_KEY": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "SECRET_KEY": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}},
- "rhesis-ai/rhesis": {"package": {"tests/sdk": "sdk", "tests/backend": "apps/backend", "tests/penelope": "penelope"}}
+ "rhesis-ai/rhesis": {"package": {"tests/sdk": "sdk", "tests/backend": "apps/backend", "tests/penelope": "penelope"}},
+ "temporalio/ai-integrations": {"env": {"UV_NO_EDITABLE": "1"}}
 }

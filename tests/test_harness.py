@@ -107,6 +107,22 @@ class Parsers(unittest.TestCase):
         self.assertFalse(runners.adapt(r, out))
 
 
+    def test_a_file_that_does_not_load_is_not_a_failed_test(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "r.xml"
+            f.write_text('<testsuites><testcase name="test/local.mjs" classname="test"><failure message="test failed"/>'
+                         '</testcase><testcase name="adds" classname="test"/></testsuites>')
+            got = runners.parse_node([str(f)])
+        self.assertEqual(got["tests"], {"test::adds": "pass"})
+        self.assertTrue(got["errored"])
+
+    def test_python_for_stays_inside_the_project_bounds(self):
+        with tempfile.TemporaryDirectory() as d:
+            for spec, want in ((">=3.9", "3.12"), (">=3.14", "3.14"), (">=3.9,<3.12", "3.11"), ("^3.10", "3.12"), ("==3.11.*", "3.11")):
+                (Path(d) / "pyproject.toml").write_text(f'[project]\nrequires-python = "{spec}"\n')
+                self.assertEqual(runners.python_for(d), want, spec)
+
+
 class PoetryLock(unittest.TestCase):
     def test_locked_versions_become_constraints(self):
         with tempfile.TemporaryDirectory() as d:

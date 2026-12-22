@@ -152,6 +152,15 @@ def parse_junit(paths):
     return evidence(tests, errored or not seen, why)
 
 
+def parse_node(paths):
+    ev = parse_junit(paths)
+    files = [t for t, v in ev["tests"].items() if v == "fail" and re.search(r"\.[cm]?[jt]sx?$", t)]
+    for t in files:
+        del ev["tests"][t]
+    ev["errored"] = ev["errored"] or bool(files)
+    return ev
+
+
 def parse_js_json(path):
     try:
         d = json.load(open(path))
@@ -181,7 +190,7 @@ def parse_mocha(out):
     except ValueError:
         d = None
     if not d:
-        return evidence(errored=True, why=out[-400:])
+        return evidence(errored=True, why=reason("mocha", out))
     tests, why = {}, ""
     for key, state in (("passes", "pass"), ("pending", "skip"), ("failures", "fail")):
         for t in d.get(key) or []:
@@ -197,7 +206,7 @@ def parse_tap(out):
         skip = re.search(r" # (SKIP|TODO)\b", name, re.I)
         tests[f"tap::{name}"] = "skip" if skip else "pass" if ok == "ok" else "fail"
     mo = re.search(r"^not ok .*(?:\n.*){0,8}", out, re.M)
-    return evidence(tests, not tests, mo.group(0) if mo else "" if tests else out[-400:])
+    return evidence(tests, not tests, mo.group(0) if mo else "" if tests else reason("ava", out))
 
 
 RUST = re.compile(r"^test (.+?)(?: - should panic)? \.\.\. (ok|FAILED|ignored)", re.M)
@@ -221,8 +230,7 @@ def parse_minitest(out):
     tests = {}
     for cls, name, mark in re.findall(r"^(\S+)#(test_.+?) = [\d.]+ s = ([.FES])", out, re.M):
         tests[f"{cls}#{name}"] = {".": "pass", "S": "skip"}.get(mark, "fail")
-    err = "" if tests else out[-400:]
-    return evidence(tests, not tests, err)
+    return evidence(tests, not tests, "" if tests else reason("minitest", out))
 
 
 def parse_rspec(path):
@@ -280,6 +288,11 @@ def setup_go(dest, tests, cache):
         if nearest(dest, d, ["go.mod"]) == mod:
             rel = os.path.relpath(d or ".", mod or ".")
             pkgs.append("." if rel == "." else "./" + rel)
+    # `replace x => ../x` points at a sibling checkout of the author's machine; the version that
+    # go.mod requires is published
+    for name, path in re.findall(r"^\s*(?:replace\s+)?(\S+)(?:\s+v\S+)?\s+=>\s+(\.\S+)", read(os.path.join(dest, mod, "go.mod")), re.M):
+        if not os.path.exists(os.path.join(dest, mod, path)):
+            run(["go", "mod", "edit", f"-dropreplace={name}"], cwd=os.path.join(dest, mod), env=env)
     rc, out = run(["go", "mod", "download"], cwd=os.path.join(dest, mod), timeout=SETUP_T, env=env)
     argv = ["go", "test", "-count=1", "-json", "-timeout", "600s"] + sorted(set(pkgs))
     return rc == 0, out[-900:], Runner("go test", argv, env, cwd=mod)
@@ -361,6 +374,15 @@ def poetry_dev(pyproject):
             if n != "python" and not (isinstance(v, dict) and ("path" in v or "git" in v))]
 
 
+def python_for(pkg_abs):
+    """The Python to use: 3.12, or the nearest one the project's own bounds allow."""
+    mo = re.search(r'^\s*(?:requires-python|python)\s*=\s*"([^"]+)"', read(os.path.join(pkg_abs, "pyproject.toml")), re.M)
+    spec = mo.group(1) if mo else ""
+    low = max([int(v) for v in re.findall(r"(?:>=|~=|==|\^)\s*3\.(\d+)", spec)] or [0])
+    top = min([int(v) - 1 for v in re.findall(r"<\s*3\.(\d+)", spec)] + [int(v) for v in re.findall(r"==\s*3\.(\d+)", spec)] or [99])
+    return f"3.{max(low, min(top, 12))}"
+
+
 def poetry_lock(pkg_abs, dest):
     """For a project locked with poetry: (constraints file with the locked versions, its extras).
     uv does not read that lock, and the newest release of everything is not what the project ran."""
@@ -403,7 +425,7 @@ def setup_python(dest, tests, cache, package=None, asof=None):
     py = venv + "/bin/python"
     env = {"UV_CACHE_DIR": cache, "UV_LINK_MODE": "hardlink", "UV_PROJECT_ENVIRONMENT": venv,
            "UV_TORCH_BACKEND": "cpu"}
-    logs, synced, path = [], False, []
+    logs, synced, path, version = [], False, [], python_for(pkg_abs)
     # A version computed from git tags comes out as 0.1.dev on a shallow clone, and then a
     # dependency that needs a recent release of this same package cannot be satisfied.
     if re.search(r"setuptools[_-]scm|hatch-vcs|versioningit|dynamic-versioning",
@@ -419,7 +441,7 @@ def setup_python(dest, tests, cache, package=None, asof=None):
         env["UV_CONSTRAINT"] = constraints
     elif os.path.exists(os.path.join(pkg_abs, "pyproject.toml")):
         full = ["--all-extras", "--all-groups"]
-        for extra in (full + ["--python", "3.12"], full, ["--all-groups"], [],
+        for extra in (full + ["--python", version], full, ["--all-groups"], [],
                       ["--all-groups", "--no-install-project"]):
             rc, out = run([uv, "sync"] + extra, cwd=pkg_abs, timeout=SETUP_T, env=env)
             logs.append(out[-500:])
@@ -430,7 +452,7 @@ def setup_python(dest, tests, cache, package=None, asof=None):
                 break
     if not synced:
         shutil.rmtree(venv, ignore_errors=True)
-        run([uv, "venv", "-q", "--python", "3.12", venv], cwd=dest, timeout=300, env=env)
+        run([uv, "venv", "-q", "--python", version, venv], cwd=dest, timeout=300, env=env)
         if any(os.path.exists(os.path.join(pkg_abs, f)) for f in ("pyproject.toml", "setup.py", "setup.cfg")):
             for spec in ([f".[{','.join(extras)}]"] if extras else []) + [".[dev,test]", ".[dev]", ".[test]", "."]:
                 rc, out = run([uv, "pip", "install", "-q", "-e", spec, "--python", py],
@@ -550,7 +572,7 @@ def setup_node(dest, tests, cache):
     root_abs = os.path.join(dest, root)
     env = {"npm_config_cache": cache, "CI": "1", "HUSKY": "0", "npm_config_engine_strict": "false",
            "npm_config_store_dir": os.path.join(cache, "pnpm-store"), "npm_config_yes": "true",
-           "YARN_CACHE_FOLDER": os.path.join(cache, "yarn"), "YARN_ENABLE_SCRIPTS": "0",
+           "YARN_CACHE_FOLDER": os.path.join(cache, f"yarn-{os.getpid()}"), "YARN_ENABLE_SCRIPTS": "0",
            "YARN_ENABLE_IMMUTABLE_INSTALLS": "false", "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0",
            "COREPACK_ENABLE_STRICT": "0", "BUN_INSTALL_CACHE_DIR": os.path.join(cache, "bun"),
            "NX_NO_CLOUD": "true", "TURBO_TELEMETRY_DISABLED": "1"}
@@ -588,7 +610,10 @@ def setup_node(dest, tests, cache):
         pj = read(os.path.join(d, "package.json"))
         cfgs = " ".join(os.path.basename(p) for p in glob.glob(os.path.join(glob.escape(d), "*.config.*")))
         script = str((package_json(d).get("scripts") or {}).get("test") or "")
-        if "vitest" in pj or "vitest.config" in cfgs:
+        cra = re.search(r"\b(react-scripts|react-app-rewired|craco) test\b", script)
+        if cra:
+            kind = "jest"
+        elif "vitest" in pj or "vitest.config" in cfgs:
             kind = "vitest"
         elif "jest" in pj or "jest.config" in cfgs:
             kind = "jest"
@@ -604,10 +629,11 @@ def setup_node(dest, tests, cache):
             pkgdir = os.path.dirname(pkgdir)
     rel = [os.path.relpath(t, pkgdir or ".") for t in tests]
     res = os.path.join(dest, ".bench-result")
+    jest = ["npx", "-y", cra.group(1), "test", "--watchAll=false"] if kind == "jest" and cra else ["npx", "-y", "jest"]
     ts = any(t.endswith(("ts", "tsx")) for t in tests)
     argv = {
         "vitest": ["npx", "-y", "vitest", "run", "--reporter=json", f"--outputFile={res}"],
-        "jest": ["npx", "-y", "jest", "--json", f"--outputFile={res}", "--coverage=false", "--runTestsByPath"],
+        "jest": jest + ["--json", f"--outputFile={res}", "--coverage=false", "--runTestsByPath"],
         "bun": ["bun", "test", "--reporter=junit", f"--reporter-outfile={res}"],
         "node": (["npx", "-y", "tsx"] if ts else ["node"])
                 + ["--test", "--test-reporter=junit", f"--test-reporter-destination={res}"],
@@ -649,12 +675,28 @@ def setup_rust(dest, tests, cache):
     return True, "", Runner("cargo test", argv, env, cwd=crate)
 
 
+def rails_database(app, env):
+    """Load the schema of a Rails app into a database of this worker's own, on the local server its
+    config/database.yml asks for (see ci_toolchains.sh), or into its SQLite file."""
+    conf = read(os.path.join(app, "config", "database.yml"))
+    scheme = "postgresql" if "postgres" in conf else "mysql2" if "mysql2" in conf else "trilogy" if "trilogy" in conf else ""
+    if scheme:
+        who = "postgres:bench@127.0.0.1:5432" if scheme == "postgresql" else "root:root@127.0.0.1:3306"
+        env["DATABASE_URL"] = f"{scheme}://{who}/bench_w{os.getpid()}"
+    env["DISABLE_DATABASE_ENVIRONMENT_CHECK"] = "1"
+    rake = ["bundle", "exec", "rake"]
+    run(rake + ["db:drop"], cwd=app, timeout=300, env=env)
+    rc, _ = run(rake + ["db:create", "db:schema:load"], cwd=app, timeout=600, env=env)
+    if rc != 0:
+        run(rake + ["db:create", "db:migrate"], cwd=app, timeout=600, env=env)
+
+
 def setup_ruby(dest, tests, cache):
     root = nearest(dest, os.path.dirname(tests[0]), ["Gemfile", "*.gemspec"])
     if root is None:
         return False, "no Gemfile above the test file", None
     env = {"BUNDLE_PATH": f"{cache}/w{os.getpid()}", "BUNDLE_FROZEN": "false", "BUNDLE_JOBS": "4", "RAILS_ENV": "test",
-           "RACK_ENV": "test", "BUNDLE_WITHOUT": "production:development_tools", "DISABLE_SPRING": "1"}
+           "RACK_ENV": "test", "BUNDLE_WITHOUT": "production:development_tools", "DISABLE_SPRING": "1", "CI": "true"}
     if not os.path.exists(os.path.join(dest, root, "Gemfile")):
         with open(os.path.join(dest, root, "Gemfile"), "w") as f:
             f.write('source "https://rubygems.org"\ngemspec\n')
@@ -665,10 +707,20 @@ def setup_ruby(dest, tests, cache):
             os.remove(p)
         elif os.path.exists(p):
             text = re.sub(r"^\s*ruby\b[^\n]*$", "", read(p), flags=re.M)
+            # json 3 (September 2026) breaks the Rails releases of its time; without a lock it gets in
+            if not os.path.exists(os.path.join(dest, root, "Gemfile.lock")) and not re.search(r"""gem ["']json["']""", text):
+                text += '\ngem "json", "< 3"\n'
             open(p, "w").write(text)
+    lock = os.path.join(dest, root, "Gemfile.lock")
+    if os.path.exists(lock):  # an old Bundler named there does not run on a current Ruby
+        open(lock, "w").write(re.sub(r"\nBUNDLED WITH\n.*\n?", "\n", read(lock)))
     rc, out = run(["bundle", "install"], cwd=os.path.join(dest, root), timeout=SETUP_T, env=env)
     if rc != 0:
         return False, out[-900:], None
+    for app in (root, os.path.join(root, "test/dummy"), os.path.join(root, "spec/dummy")):
+        if os.path.exists(os.path.join(dest, app, "config", "application.rb")):
+            rails_database(os.path.join(dest, app), env)
+            break
     rel = [os.path.relpath(t, root or ".") for t in tests]
     if all(t.endswith("_spec.rb") for t in rel):
         res = os.path.join(dest, ".bench-result")
@@ -685,7 +737,7 @@ def setup_dotnet(dest, tests, cache):
         return False, "no .csproj above the test file", None
     proj = os.path.basename(glob.glob(os.path.join(glob.escape(os.path.join(dest, proj_dir)), "*.csproj"))[0])
     env = {"NUGET_PACKAGES": cache, "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1",
-           "DOTNET_ROLL_FORWARD": "Major", "TreatWarningsAsErrors": "false"}
+           "DOTNET_ROLL_FORWARD": "Major", "TreatWarningsAsErrors": "false", "NuGetAudit": "false"}
     # global.json pins one SDK build; any newer one builds these projects. The rest of the file
     # (msbuild-sdks) says where the project's own build tools come from, and stays.
     gj = os.path.join(dest, nearest(dest, proj_dir, ["global.json"]) or "", "global.json")
@@ -751,15 +803,26 @@ def setup_php(dest, tests, cache):
     root = nearest(dest, os.path.dirname(tests[0]), ["composer.json"])
     if root is None:
         return False, "no composer.json above the test file", None
+    # in a monorepo the runner is declared further up than the package
+    up = root
+    while up is not None and not re.search(r'"(phpunit/phpunit|pestphp/pest)"', read(os.path.join(dest, up, "composer.json"))):
+        up = nearest(dest, os.path.dirname(up), ["composer.json"]) if up else None
+    root = root if up is None else up
     env = {"COMPOSER_CACHE_DIR": cache, "COMPOSER_NO_INTERACTION": "1", "COMPOSER_NO_AUDIT": "1",
+           "COMPOSER_NO_SECURITY_BLOCKING": "1",
            "COMPOSER_PROCESS_TIMEOUT": "900"}
     install = ["composer", "install", "--no-progress", "--no-scripts", "--ignore-platform-reqs"]
     rc, out = run(install, cwd=os.path.join(dest, root), timeout=SETUP_T, env=env)
     # a plugin that depends on the project itself: the shallow clone has no tag to take the version from
     name = re.escape(json.loads(read(os.path.join(dest, root, "composer.json")) or "{}").get("name") or "?")
-    mo = re.search(rf"requires? {name} [\^~>=v]*(\d+\.\d+\.\d+)", " ".join(out.split()))
-    if rc != 0 and mo:
-        env["COMPOSER_ROOT_VERSION"] = mo.group(1)
+    seen = [(0,)]
+    while rc != 0 and len(seen) < 5:
+        wants = re.findall(rf"requires? {name} [\^~>=v]*(\d+\.\d+\.\d+)", " ".join(out.split()))
+        new = max([tuple(map(int, v.split("."))) for v in wants] or [(0,)])
+        if new <= seen[-1]:
+            break
+        seen.append(new)
+        env["COMPOSER_ROOT_VERSION"] = ".".join(map(str, new))
         rc, out = run(install, cwd=os.path.join(dest, root), timeout=SETUP_T, env=env)
     if rc != 0:
         return False, out[-900:], None
@@ -840,7 +903,9 @@ def pick_tests(dest, test_files):
             continue
         rx = IS_TEST.get(ext)
         if (rx and not rx.search(t)) or NOT_A_TEST.search(t):
-            continue
+            # Pest files carry no suffix: they are tests because they call test() or it()
+            if ext != ".php" or not re.search(r"^(test|it)\(", read(os.path.join(dest, t)), re.M):
+                continue
         groups.setdefault(BY_EXT[ext][0], []).append(t)
     if not groups:
         return None
@@ -869,13 +934,17 @@ def execute(r, dest):
     ev = {
         "go test": lambda: parse_go(out), "vitest": lambda: parse_js_json(r.out),
         "jest": lambda: parse_js_json(r.out), "bun": lambda: parse_junit(files),
-        "node": lambda: parse_junit(files), "mocha": lambda: parse_mocha(out), "ava": lambda: parse_tap(out),
+        "node": lambda: parse_node(files), "mocha": lambda: parse_mocha(out), "ava": lambda: parse_tap(out),
         "cargo test": lambda: parse_cargo(out), "rspec": lambda: parse_rspec(r.out),
         "minitest": lambda: parse_minitest(out), "dotnet test": lambda: parse_trx(files),
         "maven": lambda: parse_junit(files), "gradle": lambda: parse_junit(files),
         "pest": lambda: parse_junit(files), "phpunit": lambda: parse_junit(files),
         "simple-phpunit": lambda: parse_junit(files), "mix test": lambda: parse_mix(out),
     }[r.kind]()
+    if r.kind == "vitest" and "--globals" not in r.argv and not ev["tests"] and \
+            re.search(r"\b(describe|it|test|vi|expect|before\w+|after\w+) is not defined", ev["why"]):
+        r.argv.insert(4, "--globals")
+        return execute(r, dest)
     if not ev["why"] and rc != 0:
         ev["why"] = " ".join(reason(r.kind, out)[:400].split())
     return rc, ev, out[-900:]
@@ -909,6 +978,9 @@ def reason(kind, out):
 
 def first_error(out):
     """The first line that names an error, with the two after it."""
+    mo = re.search(r"^.*\berror (?:CS|MSB|NU|NETSDK)\d+.*", out, re.M)
+    if mo:
+        return mo.group(0)[-400:]
     mo = re.search(r"^(?:E  .*|ERROR\b.*|INTERNALERROR> \w*Error.*|.*\b\w*(?:Error|Exception)\b\)?:? .*|"
                    r".*\((?:\w+::)*\w*Error\).*|.*Cannot find (?:module|package).*)(?:\n.*){0,2}", out, re.M)
     return mo.group(0)[:400] if mo else ""

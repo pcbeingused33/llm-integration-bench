@@ -385,7 +385,14 @@ class Instance:
             more = {"package": d for prefix, d in (self.config.get("package") or {}).items()
                     if tests[0].startswith(prefix)}
             more["asof"] = self.merged_at
-        ok, log, runner = setup(self.dest, tests, self.caches[lang], **more)
+        extra = self.config.get("env") or {}
+        saved = {k: os.environ.get(k) for k in extra}
+        os.environ.update(extra)
+        try:
+            ok, log, runner = setup(self.dest, tests, self.caches[lang], **more)
+        finally:
+            for k, v in saved.items():
+                os.environ.pop(k) if v is None else os.environ.update({k: v})
         if not ok or runner is None:
             raise Stop("NO_RUNNER" if "unsupported test runner" in (log or "") else "SETUP_FAIL", (log or "")[-600:])
         runner.env.update(self.config.get("env") or {})
