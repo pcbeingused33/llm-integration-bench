@@ -1,0 +1,104 @@
+"""How the harness reads runners and decides validity. Run with: python -m unittest discover tests"""
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import reproduce  # noqa: E402
+import runners  # noqa: E402
+
+
+def ev(errored=False, **tests):
+    return dict(tests=tests, errored=errored, why="", tail="")
+
+
+class Compare(unittest.TestCase):
+    def test_only_the_test_that_changes_state_counts(self):
+        f2p, p2f = reproduce.compare(ev(a="fail", b="pass", c="fail"), ev(a="pass", b="pass", c="fail"))
+        self.assertEqual((f2p, p2f), (["a"], []))
+
+    def test_a_test_missing_at_base_counts_only_when_something_could_not_load(self):
+        self.assertEqual(reproduce.compare(ev(b="pass"), ev(a="pass", b="pass"))[0], [])
+        self.assertEqual(reproduce.compare(ev(errored=True), ev(a="pass"))[0], ["a"])
+
+    def test_a_test_the_fix_breaks_rules_the_instance_out(self):
+        with self.assertRaises(reproduce.Stop) as cm:
+            reproduce.verdict({}, ev(a="fail", b="pass"), ev(a="pass", b="fail"))
+        self.assertEqual(cm.exception.args[0], "STILL_FAILS_AFTER_FIX")
+
+    def test_tests_that_skip_themselves_are_not_a_pass(self):
+        with self.assertRaises(reproduce.Stop) as cm:
+            reproduce.verdict({}, ev(a="skip"), ev(a="skip"))
+        self.assertEqual(cm.exception.args[0], "SKIPPED")
+
+
+class Parsers(unittest.TestCase):
+    def junit(self, xml):
+        with tempfile.NamedTemporaryFile("w", suffix=".xml") as f:
+            f.write(xml)
+            f.flush()
+            return runners.parse_junit([f.name])
+
+    def test_pytest_import_error_is_not_a_test_result(self):
+        got = self.junit('<testsuites><testsuite tests="1" errors="1"><testcase classname="" name="tests.test_x">'
+                         '<error message="collection failure">ImportError: no x</error></testcase></testsuite></testsuites>')
+        self.assertTrue(got["errored"])
+
+    def test_junit_states(self):
+        got = self.junit('<testsuite><testcase classname="t" name="a"/><testcase classname="t" name="b"><failure message="m"/>'
+                         '</testcase><testcase classname="t" name="c"><skipped/></testcase></testsuite>')
+        self.assertEqual(got["tests"], {"t::a": "pass", "t::b": "fail", "t::c": "skip"})
+        self.assertFalse(got["errored"])
+
+    def test_a_missing_result_file_is_an_error_not_zero_failures(self):
+        self.assertTrue(runners.parse_junit(["/nonexistent"])["errored"])
+
+    def test_go(self):
+        line = lambda **k: json.dumps(k)
+        out = "\n".join([line(Action="pass", Package="p", Test="A"), line(Action="fail", Package="p", Test="B"),
+                         line(Action="fail", Package="p")])
+        got = runners.parse_go(out)
+        self.assertEqual(got["tests"], {"p::A": "pass", "p::B": "fail"})
+        self.assertFalse(got["errored"])
+        self.assertTrue(runners.parse_go(line(Action="fail", Package="q"))["errored"])
+
+    def test_cargo(self):
+        got = runners.parse_cargo("     Running tests/a.rs (target/x)\ntest one ... ok\ntest two ... FAILED\n"
+                                  "test three ... ignored, needs net\n\nerror: test failed, to rerun pass `--test a`\n")
+        self.assertEqual(list(got["tests"].values()), ["pass", "fail", "skip"])
+        self.assertFalse(got["errored"])
+        self.assertTrue(runners.parse_cargo("error[E0425]: cannot find function `x`\n")["errored"])
+
+    def test_minitest_and_mix(self):
+        got = runners.parse_minitest("FooTest#test_a = 0.01 s = .\nFooTest#test_b = 0.00 s = F\n")
+        self.assertEqual(got["tests"], {"FooTest#test_a": "pass", "FooTest#test_b": "fail"})
+        got = runners.parse_mix("FooTest [test/foo_test.exs]\n  * test a (1.0ms) [L#3]\n  * test b (0.1ms) [L#9]\n\n"
+                                "  1) test b (FooTest)\n")
+        self.assertEqual(got["tests"], {"FooTest::a": "pass", "FooTest::b": "fail"})
+
+
+class MergeResults(unittest.TestCase):
+    def test_a_shard_cannot_add_instances_fields_or_paths(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            row = dict(repo="o/r", number=1, lang="Go", title="t", url="u", verdict="maybe")
+            (d / "scored.json").write_text(json.dumps([row]))
+            good = dict(repo="o/r", number=1, outcome="SETUP_FAIL", title="changed", extra="x",
+                        detail="/mnt/bench/w12/o__r-1/a.go: no such file")
+            lines = [good, dict(good, repo="evil/r"), dict(good, outcome="WHATEVER"), ["not a record"]]
+            (d / "s.jsonl").write_text("\n".join(map(json.dumps, lines)) + "\nnot json\n")
+            subprocess.run([sys.executable, str(ROOT / "scripts/merge_results.py"), str(d / "scored.json"),
+                            str(d / "pool.jsonl"), str(d / "s.jsonl")], check=True, capture_output=True)
+            got = [json.loads(x) for x in (d / "pool.jsonl").read_text().splitlines()]
+        self.assertEqual(len(got), 1)
+        self.assertEqual(got[0]["title"], "t")
+        self.assertNotIn("extra", got[0])
+        self.assertEqual(got[0]["detail"], "<instance>/a.go: no such file")
+
+
+if __name__ == "__main__":
+    unittest.main()

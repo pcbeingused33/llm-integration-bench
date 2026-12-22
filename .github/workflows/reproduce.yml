@@ -1,0 +1,122 @@
+name: Reproduce
+
+# Once a day: score the current merge-log-data corpus, run the harness on every fix that has no
+# result yet, and commit the updated results. The jobs that run third-party code hold no secret and
+# a read-only token; the job that commits only reads their result files, as data.
+on:
+  schedule:
+    - cron: "43 7 * * *"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "At most N instances, at random (0: all)"
+        default: "0"
+      langs:
+        description: "Repository languages, comma separated (empty: all)"
+        default: ""
+      redo:
+        description: "Also run again the instances with these outcomes, comma separated"
+        default: ""
+      publish:
+        description: "Commit the results"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reproduce-${{ inputs.publish == false && github.run_id || 'publish' }}
+  cancel-in-progress: false
+
+env:
+  LIMIT: ${{ inputs.limit || '0' }}
+  LANGS: ${{ inputs.langs || '' }}
+  REDO: ${{ inputs.redo || '' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      total: ${{ steps.plan.outputs.total }}
+      corpus: ${{ steps.plan.outputs.corpus }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: plan
+        run: |
+          git clone -q --depth 1 https://github.com/pcbeingused33/merge-log-data ../corpus
+          echo "corpus=$(git -C ../corpus rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          python3 -I scripts/score_fixes.py ../corpus scored.json
+          python3 -I scripts/plan.py scored.json results/pool.jsonl \
+            --limit "$LIMIT" --langs "$LANGS" --redo "$REDO" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scored
+          path: scored.json
+
+  run:
+    needs: plan
+    if: needs.plan.outputs.total != '0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: scored
+      - name: Toolchains
+        run: sh scripts/ci_toolchains.sh
+      - name: Run
+        env:
+          SHARD: ${{ matrix.shard }}
+          CORPUS: ${{ needs.plan.outputs.corpus }}
+        run: |
+          git init -q ../corpus && cd ../corpus
+          git fetch -q --depth 1 https://github.com/pcbeingused33/merge-log-data "$CORPUS"
+          git checkout -q FETCH_HEAD && cd -
+          mkdir -p out
+          python3 -I scripts/run_pool.py ../corpus scored.json "$BENCH_WORK" "out/shard-${SHARD%%/*}.jsonl" \
+            --known results/pool.jsonl --limit "$LIMIT" --langs "$LANGS" --redo "$REDO" \
+            --shard "$SHARD" --workers 4 --deadline-min 290
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out-${{ strategy.job-index }}
+          path: out
+
+  publish:
+    needs: [plan, run]
+    if: ${{ always() && needs.plan.result == 'success' && needs.run.result != 'skipped' && inputs.publish != false }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Fold in the results and rebuild the report
+        env:
+          CORPUS: ${{ needs.plan.outputs.corpus }}
+        run: |
+          git clone -q --depth 1 https://github.com/pcbeingused33/merge-log-data ../corpus
+          python3 -I scripts/merge_results.py artifacts/scored/scored.json results/pool.jsonl artifacts/out-*/shard-*.jsonl
+          python3 -I scripts/report.py ../corpus artifacts/scored/scored.json --corpus-commit "$CORPUS" \
+            --toolchain artifacts/out-*/*.toolchain.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results data README.md RESULTS.md taxonomy.md
+          git diff --cached --quiet && exit 0
+          git commit -q -m "results: update $(date -u +%F)"
+          git pull -q --rebase && git push -q

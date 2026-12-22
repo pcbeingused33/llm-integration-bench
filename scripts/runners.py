@@ -1,0 +1,787 @@
+#!/usr/bin/env python3
+"""Per-language setup, test commands and result parsing for the reproduction harness.
+
+Every `setup_*` takes (dest, tests, cache) and returns (ok, log, Runner or None). A Runner knows
+the command, its environment, optional builds to try when nothing could load, and how to read the
+result. Results are always per test and read from machine-readable output (or, for cargo and
+minitest, from their stable per-test lines), never from the exit code: a non-zero exit means a
+failing assertion, a startup error, a bad flag and a missing dependency alike.
+
+Evidence is a dict:
+    tests    {test id: "pass" | "fail" | "skip"}
+    errored  something could not load, compile or start
+    why      the first message that explains a failure, for the record
+"""
+from __future__ import annotations
+
+import glob
+import hashlib
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+
+CLONE_T, SETUP_T, TEST_T, BUILD_T = 600, 1500, 900, 900
+
+
+def run(cmd, cwd=None, timeout=300, env=None):
+    """(exit code, combined output). The whole process group is killed on timeout, because test
+    runners leave children behind that would hold the output pipe open."""
+    # what the CI service sets about itself is not part of an instance's environment
+    e = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "RUNNER_", "ACTIONS_"))}
+    e.update(env or {})
+    e.setdefault("GIT_TERMINAL_PROMPT", "0")
+    p = subprocess.Popen(cmd, cwd=cwd, env=e, shell=isinstance(cmd, str), text=True, errors="replace",
+                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         start_new_session=True)
+    try:
+        out, _ = p.communicate(timeout=timeout)
+        return p.returncode, out or ""
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, 9)
+        except ProcessLookupError:
+            pass
+        try:
+            p.communicate(timeout=20)
+        except subprocess.TimeoutExpired:
+            pass
+        return 124, "TIMEOUT"
+
+
+@dataclass
+class Runner:
+    kind: str
+    argv: list
+    env: dict = field(default_factory=dict)
+    cwd: str = ""
+    builds: list = field(default_factory=list)
+    out: str = ""          # result file or glob, when the runner writes one
+    venv: str = ""
+
+
+def evidence(tests=None, errored=False, why=""):
+    return dict(tests=tests or {}, errored=errored, why=" ".join(why.split())[:420])
+
+
+def read(path):
+    try:
+        return open(path, errors="replace").read()
+    except OSError:
+        return ""
+
+
+def nearest(dest, start, names):
+    """The closest directory at or above `start` (relative to dest) holding one of `names`, which
+    may be globs. None when there is none."""
+    probe = start
+    while True:
+        for n in names:
+            if glob.glob(os.path.join(glob.escape(os.path.join(dest, probe)), n)):
+                return probe
+        if not probe:
+            return None
+        probe = os.path.dirname(probe)
+
+
+# ---- parsers ------------------------------------------------------------------------------
+
+def parse_go(out):
+    tests, errored, notes = {}, False, []
+    pkg_fail, pkg_with_failed_test = set(), set()
+    for line in out.splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            if "build failed" in line or "setup failed" in line:
+                errored = True
+            if line.strip():
+                notes.append(line.strip())
+            continue
+        if not isinstance(ev, dict):
+            continue
+        action, name, pkg, text = ev.get("Action"), ev.get("Test"), ev.get("Package", ""), ev.get("Output", "")
+        if name and action in ("pass", "fail", "skip"):
+            tests[f"{pkg}::{name}"] = action
+            if action == "fail":
+                pkg_with_failed_test.add(pkg)
+        elif not name and action == "fail":
+            pkg_fail.add(pkg)
+        if action == "build-output" or "[build failed]" in text or "[setup failed]" in text:
+            errored = True
+        if text.strip() and (not name or "panic" in text or "Error" in text) and \
+                not text.startswith(("ok ", "?", "=== ", "--- ", "PASS", "FAIL")):
+            notes.append(text.strip())
+    # a package that failed with no failed test in it did not get to run them
+    if pkg_fail - pkg_with_failed_test:
+        errored = True
+    return evidence(tests, errored, " | ".join(notes[:8]))
+
+
+def parse_junit(paths):
+    tests, errored, why = {}, False, ""
+    seen = False
+    for path in paths:
+        try:
+            root = ET.parse(path).getroot()
+        except (ET.ParseError, OSError):
+            continue
+        seen = True
+        for case in root.iter("testcase"):
+            cls, name = case.get("classname") or case.get("class") or "", case.get("name") or ""
+            state = "pass"
+            for node in case:
+                tag = node.tag.rsplit("}", 1)[-1]
+                if tag in ("failure", "error"):
+                    state = "fail"
+                    why = why or (node.get("message") or "") + " " + (node.text or "")
+                    # pytest reports a module that does not import as an error on a nameless case
+                    if tag == "error" and (not cls or "collection" in (node.get("message") or "")
+                                           or "ImportError" in (node.text or "")[:400]):
+                        errored = True
+                elif tag == "skipped" and state != "fail":
+                    state = "skip"
+            tests[f"{cls}::{name}"] = state
+    return evidence(tests, errored or not seen, why)
+
+
+def parse_js_json(path):
+    try:
+        d = json.load(open(path))
+    except (OSError, ValueError):
+        return evidence(errored=True)
+    tests, errored, why = {}, False, ""
+    for f in d.get("testResults", []):
+        fname = os.path.basename(f.get("name") or "")
+        cases = f.get("assertionResults") or []
+        if not cases and f.get("status") == "failed":
+            errored = True
+        if f.get("message"):
+            why = why or f["message"]
+        for t in cases:
+            state = {"passed": "pass", "failed": "fail"}.get(t.get("status"), "skip")
+            name = t.get("fullName") or " ".join((t.get("ancestorTitles") or []) + [t.get("title") or ""])
+            tests[f"{fname}::{name.strip()}"] = state
+            if state == "fail" and t.get("failureMessages"):
+                why = why or t["failureMessages"][0]
+    return evidence(tests, errored, why)
+
+
+def parse_mocha(out):
+    start = out.find('{\n  "stats"')
+    try:
+        d = json.JSONDecoder().raw_decode(out[start:])[0] if start >= 0 else None
+    except ValueError:
+        d = None
+    if not d:
+        return evidence(errored=True, why=out[-400:])
+    tests, why = {}, ""
+    for key, state in (("passes", "pass"), ("pending", "skip"), ("failures", "fail")):
+        for t in d.get(key) or []:
+            tests[f"mocha::{t.get('fullTitle')}"] = state
+            if state == "fail":
+                why = why or (t.get("err") or {}).get("message") or ""
+    return evidence(tests, False, why)
+
+
+RUST = re.compile(r"^test (.+?)(?: - should panic)? \.\.\. (ok|FAILED|ignored)", re.M)
+
+
+def parse_cargo(out):
+    tests, target = {}, ""
+    for line in out.splitlines():
+        mo = re.match(r"\s+Running (?:unittests )?(\S+)", line)
+        if mo:
+            target = mo.group(1)
+        mo = RUST.match(line)
+        if mo:
+            tests[f"{target}::{mo.group(1)}"] = {"ok": "pass", "FAILED": "fail"}.get(mo.group(2), "skip")
+    err = re.search(r"^error(?:\[E\d+\])?: .*(?:\n.*){0,3}", out, re.M)
+    failed = any(v == "fail" for v in tests.values())
+    return evidence(tests, bool(err) and not failed, err.group(0) if err else "")
+
+
+def parse_minitest(out):
+    tests = {}
+    for cls, name, mark in re.findall(r"^(\S+)#(test_.+?) = [\d.]+ s = ([.FES])", out, re.M):
+        tests[f"{cls}#{name}"] = {".": "pass", "S": "skip"}.get(mark, "fail")
+    err = "" if tests else out[-400:]
+    return evidence(tests, not tests, err)
+
+
+def parse_rspec(path):
+    try:
+        d = json.load(open(path))
+    except (OSError, ValueError):
+        return evidence(errored=True)
+    tests, why = {}, ""
+    for t in d.get("examples") or []:
+        state = {"passed": "pass", "failed": "fail"}.get(t.get("status"), "skip")
+        tests[f"{t.get('file_path')}::{t.get('full_description')}"] = state
+        if state == "fail":
+            why = why or (t.get("exception") or {}).get("message") or ""
+    errored = (d.get("summary") or {}).get("errors_outside_of_examples_count", 0) > 0
+    return evidence(tests, errored, why or " ".join(d.get("messages") or []))
+
+
+def parse_trx(paths):
+    tests, why, seen = {}, "", False
+    for path in paths:
+        try:
+            root = ET.parse(path).getroot()
+        except (ET.ParseError, OSError):
+            continue
+        seen = True
+        cls = {}
+        for node in root.iter():
+            if node.tag.endswith("}UnitTest"):
+                for m in node.iter():
+                    if m.tag.endswith("}TestMethod"):
+                        cls[node.get("id")] = m.get("className") or ""
+        for node in root.iter():
+            if node.tag.endswith("}UnitTestResult"):
+                state = {"Passed": "pass", "Failed": "fail"}.get(node.get("outcome"), "skip")
+                tests[f"{cls.get(node.get('testId'), '')}::{node.get('testName')}"] = state
+                if state == "fail" and not why:
+                    why = next((m.text or "" for m in node.iter() if m.tag.endswith("}Message")), "")
+    return evidence(tests, not seen, why)
+
+
+# ---- Go -----------------------------------------------------------------------------------
+
+def setup_go(dest, tests, cache):
+    """Go repos can hold several modules (agentfield keeps its SDK in sdk/go), so the module is
+    the nearest go.mod above the test file, not whatever sits at the repository root."""
+    env = {"GOMODCACHE": cache, "GOCACHE": cache + "-build", "CGO_ENABLED": "1"}
+    if not os.path.exists(os.path.join(dest, "go.work")):
+        env["GOFLAGS"] = "-mod=mod"
+    mod = nearest(dest, os.path.dirname(tests[0]), ["go.mod"])
+    if mod is None:
+        return False, "no go.mod at or above the test file", None
+    pkgs = []
+    for t in tests:
+        d = os.path.dirname(t)
+        if nearest(dest, d, ["go.mod"]) == mod:
+            rel = os.path.relpath(d or ".", mod or ".")
+            pkgs.append("." if rel == "." else "./" + rel)
+    rc, out = run(["go", "mod", "download"], cwd=os.path.join(dest, mod), timeout=SETUP_T, env=env)
+    argv = ["go", "test", "-count=1", "-json", "-timeout", "600s"] + sorted(set(pkgs))
+    return rc == 0, out[-900:], Runner("go test", argv, env, cwd=mod)
+
+
+# ---- Python -------------------------------------------------------------------------------
+
+# Test dependencies a project may use without declaring them where uv looks (poetry groups,
+# requirements files). Healing installs a missing module from PyPI, which is a supply-chain
+# risk if the name comes from untrusted code: an import of a private or invented module name
+# would install whatever a stranger registered under it. So only well-known libraries are ever
+# installed this way, by an explicit list, and the record says which were.
+HEALABLE = {
+    "fakeredis": "fakeredis", "sqlalchemy": "sqlalchemy", "requests_mock": "requests-mock",
+    "responses": "responses", "respx": "respx", "httpx": "httpx", "freezegun": "freezegun",
+    "faker": "faker", "hypothesis": "hypothesis", "pytest_mock": "pytest-mock", "mock": "mock",
+    "aiohttp": "aiohttp", "anyio": "anyio", "trio": "trio", "numpy": "numpy", "pandas": "pandas",
+    "pydantic": "pydantic", "yaml": "PyYAML", "dotenv": "python-dotenv", "PIL": "Pillow",
+    "bs4": "beautifulsoup4", "redis": "redis", "psycopg2": "psycopg2-binary",
+    "pymongo": "pymongo", "boto3": "boto3", "moto": "moto", "docker": "docker",
+    "jinja2": "jinja2", "tomli": "tomli", "dateutil": "python-dateutil", "pytz": "pytz",
+    "attr": "attrs", "orjson": "orjson", "websockets": "websockets", "uvicorn": "uvicorn",
+    "fastapi": "fastapi", "starlette": "starlette", "flask": "flask", "jwt": "PyJWT",
+    "tenacity": "tenacity", "tiktoken": "tiktoken", "openai": "openai", "anthropic": "anthropic",
+    "pytest_asyncio": "pytest-asyncio", "pytest_httpx": "pytest-httpx", "vcr": "vcrpy",
+    "aioresponses": "aioresponses", "scipy": "scipy", "tqdm": "tqdm", "httpcore": "httpcore",
+    "h11": "h11", "sniffio": "sniffio", "certifi": "certifi", "idna": "idna",
+    "jsonschema": "jsonschema", "markupsafe": "markupsafe", "werkzeug": "werkzeug",
+    "rich": "rich", "click": "click", "typer": "typer", "cachetools": "cachetools",
+    "email_validator": "email-validator", "devpi_process": "devpi-process", "polars": "polars",
+    "pyarrow": "pyarrow", "syrupy": "syrupy", "pytest_snapshot": "pytest-snapshot",
+    "inline_snapshot": "inline-snapshot", "dirty_equals": "dirty-equals", "time_machine": "time-machine",
+    "testcontainers": "testcontainers", "multipart": "python-multipart", "aiosqlite": "aiosqlite",
+    "asyncpg": "asyncpg", "psycopg": "psycopg[binary]", "alembic": "alembic", "celery": "celery",
+    "django": "django", "requests": "requests", "lxml": "lxml", "langchain_core": "langchain-core",
+    "opentelemetry": "opentelemetry-sdk", "cryptography": "cryptography", "passlib": "passlib",
+    "structlog": "structlog", "loguru": "loguru", "networkx": "networkx", "litellm": "litellm",
+}
+SAID_MISSING = re.compile(r"No module named '([A-Za-z0-9_]+)|\b(email)-validator is not installed")
+PLUGINS = ["pytest", "pytest-asyncio", "pytest-xdist", "pytest-cov", "pytest-rerunfailures",
+           "pytest-mock", "pytest-timeout"]
+
+
+def uv_for(dest, pkg, cache):
+    """The uv a project insists on, if it pins one (`required-version`). uv refuses to run under
+    another version, so a matching one is installed once into the shared cache."""
+    pin = None
+    for base in (os.path.join(dest, pkg), dest):
+        for name in ("uv.toml", "pyproject.toml"):
+            mo = re.search(r'^\s*required-version\s*=\s*"([^"]+)"', read(os.path.join(base, name)), re.M)
+            pin = pin or (mo and mo.group(1))
+    if not pin:
+        return "uv"
+    spec = "uv" + re.sub(r"\s+", "", pin if pin[0] in "=<>~!" else "==" + pin)
+    venv = os.path.join(cache, "uv-" + hashlib.sha1(spec.encode()).hexdigest()[:10])
+    binp = os.path.join(venv, "bin", "uv")
+    if not os.path.exists(binp):
+        run(["python3", "-m", "venv", venv], timeout=120)
+        run([os.path.join(venv, "bin", "pip"), "install", "-q", spec], timeout=300)
+    return binp if os.path.exists(binp) else "uv"
+
+
+def poetry_dev(pyproject):
+    """Names in poetry's own dependency groups, which `uv sync` does not read."""
+    try:
+        import tomllib
+        tool = tomllib.loads(read(pyproject)).get("tool", {}).get("poetry", {})
+    except (ImportError, ValueError):
+        return []
+    names = dict(tool.get("dev-dependencies") or {})
+    for g in (tool.get("group") or {}).values():
+        names.update(g.get("dependencies") or {})
+    return [n for n, v in names.items()
+            if n != "python" and not (isinstance(v, dict) and ("path" in v or "git" in v))]
+
+
+def setup_python(dest, tests, cache):
+    """`uv sync` from the package that owns the test, from the most complete install to the
+    barest; then the pip-style install; then plain requirements files for projects that are not
+    packages at all. Dev requirements declared outside pyproject are added on top."""
+    first = tests[0]
+    pkg = nearest(dest, os.path.dirname(first), ["pyproject.toml", "setup.py", "setup.cfg"])
+    req_dir = nearest(dest, os.path.dirname(first), ["requirements*.txt", "requirements/*.txt"])
+    if pkg is None and req_dir is None:
+        return False, "neither a Python package nor a requirements file above the test", None
+    if pkg is None or (req_dir is not None and len(req_dir) > len(pkg)):
+        pkg = req_dir
+    pkg_abs = os.path.join(dest, pkg)
+    uv = uv_for(dest, pkg, cache)
+    venv = os.path.join(dest, ".venv")
+    py = venv + "/bin/python"
+    env = {"UV_CACHE_DIR": cache, "UV_LINK_MODE": "hardlink", "UV_PROJECT_ENVIRONMENT": venv,
+           "UV_TORCH_BACKEND": "cpu"}
+    logs, synced, path = [], False, []
+
+    if os.path.exists(os.path.join(pkg_abs, "pyproject.toml")):
+        full = ["--all-extras", "--all-groups"]
+        for extra in (full + ["--python", "3.12"], full, ["--all-groups"], [],
+                      ["--all-groups", "--no-install-project"]):
+            rc, out = run([uv, "sync"] + extra, cwd=pkg_abs, timeout=SETUP_T, env=env)
+            logs.append(out[-500:])
+            if rc == 0:
+                synced = True
+                if "--no-install-project" in extra:
+                    path = [pkg_abs, os.path.join(pkg_abs, "src")]
+                break
+    if not synced:
+        shutil.rmtree(venv, ignore_errors=True)
+        run([uv, "venv", "-q", "--python", "3.12", venv], cwd=dest, timeout=300, env=env)
+        if any(os.path.exists(os.path.join(pkg_abs, f)) for f in ("pyproject.toml", "setup.py", "setup.cfg")):
+            for spec in (".[dev,test]", ".[dev]", ".[test]", "."):
+                rc, out = run([uv, "pip", "install", "-q", "-e", spec, "--python", py],
+                              cwd=pkg_abs, timeout=SETUP_T, env=env)
+                logs.append(out[-500:])
+                if rc == 0:
+                    synced = True
+                    break
+    # requirements files: all of them when they are the only declaration, the dev/test ones otherwise
+    reqs = sorted(glob.glob(os.path.join(glob.escape(os.path.join(dest, req_dir or "")), "requirements*.txt"))
+                  + glob.glob(os.path.join(glob.escape(os.path.join(dest, req_dir or "")), "requirements", "*.txt")))
+    if synced:
+        reqs = [r for r in reqs if re.search(r"dev|test", os.path.basename(r))]
+    for r in reqs[:6]:
+        rc, out = run([uv, "pip", "install", "-q", "--python", py, "-r", r],
+                      cwd=os.path.dirname(r), timeout=SETUP_T, env=env)
+        logs.append(out[-300:])
+        if rc == 0 and not synced:
+            synced = True
+            path = [pkg_abs, os.path.join(pkg_abs, "src"), dest]
+    if not synced:
+        return False, "\n".join(logs)[-900:], None
+    dev = poetry_dev(os.path.join(pkg_abs, "pyproject.toml"))
+    if dev:
+        run([uv, "pip", "install", "-q", "--python", py] + dev, cwd=pkg_abs, timeout=900, env=env)
+    run([uv, "pip", "install", "-q", "--python", py] + PLUGINS, cwd=pkg_abs, timeout=600, env=env)
+    if path:
+        env["PYTHONPATH"] = os.pathsep.join(path)
+    out = os.path.join(dest, ".bench-junit.xml")
+    argv = [py, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={out}"]
+    argv += [os.path.relpath(t, pkg or ".") for t in tests]
+    return True, "\n".join(logs)[-300:], Runner("pytest", argv, env, cwd=pkg, out=out, venv=venv)
+
+
+def run_pytest(r, dest):
+    """pytest once, dropping `addopts` it does not know and healing well-known missing modules."""
+    healed, argv = [], list(r.argv)
+    while True:
+        if os.path.exists(r.out):
+            os.remove(r.out)
+        rc, out = run(argv, cwd=os.path.join(dest, r.cwd), timeout=TEST_T, env=r.env)
+        if rc == 124:
+            return rc, None, out
+        if "unrecognized arguments" in out and "-o" not in argv:
+            argv[3:3] = ["-o", "addopts="]
+            continue
+        ev = parse_junit([r.out])
+        if "pass" in ev["tests"].values() or rc == 0 or len(healed) >= 5:
+            break
+        mo = SAID_MISSING.search(out + " " + ev["why"])
+        top = (mo.group(1) or "email_validator") if mo else None
+        if top not in HEALABLE or top in healed:
+            break
+        run(["uv", "pip", "install", "-q", "--python", r.venv + "/bin/python", HEALABLE[top]],
+            timeout=300, env=r.env)
+        healed.append(top)
+    r.argv = argv
+    if healed:
+        ev["healed"] = healed
+    if not ev["why"]:
+        ev["why"] = " ".join(out[-400:].split())
+    return rc, ev, out[-900:]
+
+
+# ---- Node ---------------------------------------------------------------------------------
+
+LOCKS = ["pnpm-lock.yaml", "yarn.lock", "package-lock.json", "bun.lock", "bun.lockb", "npm-shrinkwrap.json"]
+
+
+def package_json(path):
+    try:
+        d = json.loads(read(os.path.join(path, "package.json")) or "{}")
+        return d if isinstance(d, dict) else {}
+    except ValueError:
+        return {}
+
+
+def pnpm_bin(root):
+    """pnpm itself, or the exact version a project pins, which pnpm enforces."""
+    pj = package_json(root)
+    pin = (pj.get("engines") or {}).get("pnpm") or ""
+    mo = re.match(r"pnpm@(\d[\d.]*)", pj.get("packageManager") or "")
+    pin = mo.group(1) if mo else pin
+    return ["npx", "-y", f"pnpm@{pin}"] if re.fullmatch(r"\d+\.\d+\.\d+", pin) else ["pnpm"]
+
+
+def setup_node(dest, tests, cache):
+    first = tests[0]
+    root = nearest(dest, os.path.dirname(first), LOCKS)
+    if root is None:
+        root = nearest(dest, os.path.dirname(first), ["package.json"])
+    if root is None:
+        return False, "no package.json at or above the test file", None
+    root_abs = os.path.join(dest, root)
+    env = {"npm_config_cache": cache, "CI": "1", "HUSKY": "0", "npm_config_engine_strict": "false",
+           "npm_config_store_dir": os.path.join(cache, "pnpm-store"), "npm_config_yes": "true",
+           "YARN_CACHE_FOLDER": os.path.join(cache, "yarn"), "YARN_ENABLE_SCRIPTS": "0",
+           "YARN_ENABLE_IMMUTABLE_INSTALLS": "false", "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0",
+           "COREPACK_ENABLE_STRICT": "0", "BUN_INSTALL_CACHE_DIR": os.path.join(cache, "bun"),
+           "NX_NO_CLOUD": "true", "TURBO_TELEMETRY_DISABLED": "1"}
+    has = lambda n: os.path.exists(os.path.join(root_abs, n))
+    pm = package_json(root_abs).get("packageManager") or ""
+    build = ["npm", "run", "build"]
+    if has("pnpm-lock.yaml"):
+        pnpm = pnpm_bin(root_abs)
+        mgr = pnpm + ["install", "--ignore-scripts", "--no-frozen-lockfile", "--reporter=append-only",
+                      "--store-dir", os.path.join(cache, "pnpm-store")]
+        build = pnpm + ["run", "build"]
+    elif has("yarn.lock") and (has(".yarnrc.yml") or re.match(r"yarn@[2-9]", pm)):
+        mgr, build = ["corepack", "yarn", "install"], ["corepack", "yarn", "build"]
+    elif has("yarn.lock"):
+        mgr = ["npx", "-y", "yarn@1", "install", "--ignore-scripts", "--ignore-engines"]
+        build = ["npx", "-y", "yarn@1", "build"]
+    elif has("bun.lock") or has("bun.lockb"):
+        mgr, build = ["bun", "install", "--ignore-scripts"], ["bun", "run", "build"]
+    else:
+        mgr = ["npm", "install", "--ignore-scripts", "--no-audit", "--no-fund", "--legacy-peer-deps"]
+    rc, out = run(mgr, cwd=root_abs, timeout=SETUP_T, env=env)
+    if rc != 0:
+        return False, out[-1500:], None
+
+    # The runner belongs to the package that owns the test, which in a monorepo is not the root.
+    text = read(os.path.join(dest, first))
+    kind, pkgdir = None, os.path.dirname(first)
+    if "bun:test" in text:
+        kind, pkgdir = "bun", nearest(dest, pkgdir, ["package.json"]) or ""
+    elif re.search(r"""['"]node:test['"]""", text):
+        kind, pkgdir = "node", nearest(dest, pkgdir, ["package.json"]) or ""
+    while kind is None:
+        d = os.path.join(dest, pkgdir)
+        pj = read(os.path.join(d, "package.json"))
+        cfgs = " ".join(os.path.basename(p) for p in glob.glob(os.path.join(glob.escape(d), "*.config.*")))
+        script = str((package_json(d).get("scripts") or {}).get("test") or "")
+        if "vitest" in pj or "vitest.config" in cfgs:
+            kind = "vitest"
+        elif "jest" in pj or "jest.config" in cfgs:
+            kind = "jest"
+        elif "bun test" in script:
+            kind = "bun"
+        elif "mocha" in pj:
+            kind = "mocha"
+        elif pkgdir == root or not pkgdir:
+            return False, f"unsupported test runner; scripts.test = {script!r}", None
+        else:
+            pkgdir = os.path.dirname(pkgdir)
+    rel = [os.path.relpath(t, pkgdir or ".") for t in tests]
+    res = os.path.join(dest, ".bench-result")
+    ts = any(t.endswith(("ts", "tsx")) for t in tests)
+    argv = {
+        "vitest": ["npx", "-y", "vitest", "run", "--reporter=json", f"--outputFile={res}"],
+        "jest": ["npx", "-y", "jest", "--json", f"--outputFile={res}", "--coverage=false", "--runTestsByPath"],
+        "bun": ["bun", "test", "--reporter=junit", f"--reporter-outfile={res}"],
+        "node": (["npx", "-y", "tsx"] if ts else ["node"])
+                + ["--test", "--test-reporter=junit", f"--test-reporter-destination={res}"],
+        "mocha": ["npx", "-y", "mocha", "--reporter", "json", "--exit"],
+    }[kind] + (["./" + p for p in rel] if kind == "bun" else rel)
+    # Builds, cheapest first. The package that owns the test needs its workspace dependencies
+    # built, not the whole monorepo; the root build is the fallback.
+    builds = []
+    name = package_json(os.path.join(dest, nearest(dest, os.path.dirname(first), ["package.json"]) or "")).get("name")
+    if name and has("pnpm-lock.yaml"):
+        builds.append((root, pnpm_bin(root_abs) + ["--filter", f"{name}^...", "run", "build"]))
+        builds.append((root, pnpm_bin(root_abs) + ["--filter", name, "run", "build"]))
+    if "build" in (package_json(root_abs).get("scripts") or {}):
+        builds.append((root, build))
+    return True, out[-300:], Runner(kind, argv, env, cwd=pkgdir, builds=builds, out=res)
+
+
+# ---- Rust, Ruby, C#, JVM, PHP, Elixir -----------------------------------------------------
+
+def setup_rust(dest, tests, cache):
+    crate = nearest(dest, os.path.dirname(tests[0]), ["Cargo.toml"])
+    if crate is None:
+        return False, "no Cargo.toml above the test file", None
+    env = {"CARGO_HOME": cache, "CARGO_TERM_COLOR": "never", "CARGO_INCREMENTAL": "0",
+           "CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_PROFILE_TEST_DEBUG": "0",
+           "CARGO_TARGET_DIR": os.path.join(dest, "target-bench")}
+    rc, out = run(["cargo", "fetch"], cwd=os.path.join(dest, crate), timeout=SETUP_T, env=env)
+    if rc != 0:
+        return False, out[-900:], None
+    argv = ["cargo", "test", "--no-fail-fast"]
+    names = [os.path.relpath(t, crate or ".") for t in tests]
+    direct = [os.path.splitext(os.path.basename(n))[0] for n in names if re.fullmatch(r"tests/[^/]+\.rs", n)]
+    if direct and len(direct) == len(names):
+        for d in direct:
+            argv += ["--test", d]
+    # Compile once with the long limit, so that the timed test run only has to link and run.
+    run(argv + ["--no-run"], cwd=os.path.join(dest, crate), timeout=1800, env=env)
+    return True, "", Runner("cargo test", argv, env, cwd=crate)
+
+
+def setup_ruby(dest, tests, cache):
+    root = nearest(dest, os.path.dirname(tests[0]), ["Gemfile", "*.gemspec"])
+    if root is None:
+        return False, "no Gemfile above the test file", None
+    env = {"BUNDLE_PATH": cache, "BUNDLE_FROZEN": "false", "BUNDLE_JOBS": "4", "RAILS_ENV": "test",
+           "RACK_ENV": "test", "BUNDLE_WITHOUT": "production:development_tools", "DISABLE_SPRING": "1"}
+    if not os.path.exists(os.path.join(dest, root, "Gemfile")):
+        with open(os.path.join(dest, root, "Gemfile"), "w") as f:
+            f.write('source "https://rubygems.org"\ngemspec\n')
+    # `ruby` lines in a Gemfile refuse any other patch release; the runner has one per minor.
+    for name in ("Gemfile", ".ruby-version"):
+        p = os.path.join(dest, root, name)
+        if name == ".ruby-version" and os.path.exists(p):
+            os.remove(p)
+        elif os.path.exists(p):
+            text = re.sub(r"^\s*ruby\b[^\n]*$", "", read(p), flags=re.M)
+            open(p, "w").write(text)
+    rc, out = run(["bundle", "install"], cwd=os.path.join(dest, root), timeout=SETUP_T, env=env)
+    if rc != 0:
+        return False, out[-900:], None
+    rel = [os.path.relpath(t, root or ".") for t in tests]
+    if all(t.endswith("_spec.rb") for t in rel):
+        res = os.path.join(dest, ".bench-result")
+        return True, "", Runner("rspec", ["bundle", "exec", "rspec", "--format", "json", "--out", res] + rel,
+                                env, cwd=root, out=res)
+    load = "; ".join(f"require File.expand_path({json.dumps('./' + r)})" for r in rel)
+    argv = ["bundle", "exec", "ruby", "-Itest", "-Ilib", "-e", load, "--", "--verbose"]
+    return True, "", Runner("minitest", argv, env, cwd=root)
+
+
+def setup_dotnet(dest, tests, cache):
+    proj_dir = nearest(dest, os.path.dirname(tests[0]), ["*.csproj"])
+    if proj_dir is None:
+        return False, "no .csproj above the test file", None
+    proj = os.path.basename(glob.glob(os.path.join(glob.escape(os.path.join(dest, proj_dir)), "*.csproj"))[0])
+    env = {"NUGET_PACKAGES": cache, "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1",
+           "DOTNET_ROLL_FORWARD": "Major", "TreatWarningsAsErrors": "false"}
+    # global.json pins one SDK build; any newer one builds these projects
+    gj = os.path.join(dest, nearest(dest, proj_dir, ["global.json"]) or "", "global.json")
+    if os.path.exists(gj):
+        os.remove(gj)
+    text = read(os.path.join(dest, proj_dir, proj))
+    frameworks = re.findall(r"net(\d+)\.0\b", " ".join(re.findall(r"<TargetFrameworks?>(.*?)<", text, re.S)))
+    fw = ["-f", f"net{max(map(int, frameworks))}.0"] if frameworks else []
+    rc, out = run(["dotnet", "restore", proj], cwd=os.path.join(dest, proj_dir), timeout=SETUP_T, env=env)
+    if rc != 0:
+        return False, out[-900:], None
+    classes = set()
+    for t in tests:
+        classes |= set(re.findall(r"\bclass\s+(\w+)", read(os.path.join(dest, t))))
+    flt = "|".join(f"FullyQualifiedName~{c}" for c in sorted(classes)[:12])
+    res = os.path.join(dest, ".bench-trx")
+    argv = ["dotnet", "test", proj, "--logger", "trx", "--results-directory", res] + fw
+    argv += ["--filter", flt] if flt else []
+    return True, "", Runner("dotnet test", argv, env, cwd=proj_dir, out=res + "/*.trx")
+
+
+def setup_jvm(dest, tests, cache):
+    first = tests[0]
+    mod = nearest(dest, os.path.dirname(first), ["pom.xml", "build.gradle", "build.gradle.kts"])
+    if mod is None:
+        return False, "no pom.xml or build.gradle above the test file", None
+    names = sorted({os.path.splitext(os.path.basename(t))[0] for t in tests})
+    if os.path.exists(os.path.join(dest, mod, "pom.xml")):
+        root = mod
+        while root and os.path.exists(os.path.join(dest, os.path.dirname(root), "pom.xml")):
+            root = os.path.dirname(root)
+        wrap = os.path.join(dest, root, "mvnw")
+        mvn = ["sh", wrap] if os.path.exists(wrap) else ["mvn"]
+        argv = mvn + ["-B", "-ntp", f"-Dmaven.repo.local={cache}/m2", "test", "-Dtest=" + ",".join(names),
+                      "-DfailIfNoTests=false", "-Dsurefire.failIfNoSpecifiedTests=false",
+                      "-Dcheckstyle.skip", "-Dspotless.check.skip", "-Dspotless.apply.skip", "-Denforcer.skip"]
+        if mod != root:
+            argv += ["-pl", os.path.relpath(mod, root or "."), "-am"]
+        rep = os.path.join(dest, mod, "target", "surefire-reports", "TEST-*.xml")
+        return True, "", Runner("maven", argv, {}, cwd=root, out=rep)
+    root = nearest(dest, mod, ["gradlew"])
+    if root is None:
+        return False, "gradle project without a wrapper", None
+    path = os.path.relpath(mod or ".", root or ".")
+    task = ("" if path == "." else ":" + path.replace("/", ":") + ":") + "test"
+    argv = ["sh", os.path.join(dest, root, "gradlew"), "--no-daemon", "--continue", task]
+    for n in names:
+        argv += ["--tests", "*" + n]
+    env = {"GRADLE_USER_HOME": os.path.join(cache, "gradle"), "ANDROID_HOME": os.environ.get("ANDROID_HOME", "")}
+    rep = os.path.join(dest, mod, "build", "test-results", "**", "*.xml")
+    return True, "", Runner("gradle", argv, env, cwd=root, out=rep)
+
+
+def setup_php(dest, tests, cache):
+    root = nearest(dest, os.path.dirname(tests[0]), ["composer.json"])
+    if root is None:
+        return False, "no composer.json above the test file", None
+    env = {"COMPOSER_CACHE_DIR": cache, "COMPOSER_NO_INTERACTION": "1", "COMPOSER_NO_AUDIT": "1",
+           "COMPOSER_PROCESS_TIMEOUT": "900"}
+    rc, out = run(["composer", "install", "--no-progress", "--no-scripts", "--ignore-platform-reqs"],
+                  cwd=os.path.join(dest, root), timeout=SETUP_T, env=env)
+    if rc != 0:
+        return False, out[-900:], None
+    run(["composer", "dump-autoload"], cwd=os.path.join(dest, root), timeout=300, env=env)
+    bindir = os.path.join(dest, root, "vendor", "bin")
+    tool = next((t for t in ("pest", "phpunit", "simple-phpunit") if os.path.exists(os.path.join(bindir, t))), None)
+    if not tool:
+        return False, "neither pest nor phpunit in vendor/bin", None
+    res = os.path.join(dest, ".bench-result")
+    # phpunit takes one path; several files become one alternation over their class names
+    rel = [os.path.relpath(t, root or ".") for t in tests]
+    argv = ["php", "-d", "memory_limit=-1", os.path.join(bindir, tool), "--log-junit", res]
+    argv += rel if len(rel) == 1 or tool == "pest" else \
+        ["--filter", "/(" + "|".join(os.path.splitext(os.path.basename(r))[0] for r in rel) + ")/"]
+    return True, "", Runner(tool, argv, env, cwd=root, out=res)
+
+
+def setup_elixir(dest, tests, cache):
+    root = nearest(dest, os.path.dirname(tests[0]), ["mix.exs"])
+    if root is None:
+        return False, "no mix.exs above the test file", None
+    env = {"MIX_ENV": "test", "HEX_HOME": os.path.join(cache, "hex"), "MIX_HOME": os.path.join(cache, "mix")}
+    cwd = os.path.join(dest, root)
+    run(["mix", "local.hex", "--force"], cwd=cwd, timeout=300, env=env)
+    run(["mix", "local.rebar", "--force"], cwd=cwd, timeout=300, env=env)
+    rc, out = run(["mix", "deps.get"], cwd=cwd, timeout=SETUP_T, env=env)
+    if rc != 0:
+        return False, out[-900:], None
+    rel = [os.path.relpath(t, root or ".") for t in tests]
+    return True, "", Runner("mix test", ["mix", "test", "--trace", "--no-color"] + rel, env, cwd=root)
+
+
+def parse_mix(out):
+    tests, module = {}, ""
+    clean = re.sub(r"\x1b\[[0-9;]*m", "", out).replace("\r", "\n")
+    failed = set(re.findall(r"^\s+\d+\) test (.+?) \(", clean, re.M))
+    for line in clean.splitlines():
+        mo = re.match(r"^(\S+) \[.*\]$", line.strip())
+        if mo:
+            module = mo.group(1)
+        mo = re.match(r"^\s*\* test (.+?) (?:\(([\d.]+)ms\)|\((excluded|skipped)\)) \[L#\d+\]", line)
+        if mo:
+            tests[f"{module}::{mo.group(1)}"] = "skip" if mo.group(3) else \
+                "fail" if mo.group(1) in failed else "pass"
+    err = re.search(r"\*\* \(.*", clean)
+    return evidence(tests, not tests, err.group(0) if err else "" if tests else clean[-400:])
+
+
+# The runner follows the test, not the repository: a Go repo can keep Python SDK tests, and a
+# Helm chart's YAML tests have no runner here at all.
+BY_EXT = {
+    ".go": ("Go", setup_go), ".py": ("Python", setup_python), ".rs": ("Rust", setup_rust),
+    ".rb": ("Ruby", setup_ruby), ".cs": ("C#", setup_dotnet), ".java": ("Java", setup_jvm),
+    ".kt": ("Kotlin", setup_jvm), ".php": ("PHP", setup_php), ".exs": ("Elixir", setup_elixir),
+    **{e: ("TypeScript", setup_node) for e in (".ts", ".tsx", ".js", ".jsx", ".mjs", ".mts", ".cjs", ".cts")},
+}
+CACHE_KEYS = ["Go", "Python", "TypeScript", "Rust", "Ruby", "C#", "Java", "Kotlin", "PHP", "Elixir"]
+
+# A file under a test directory that holds no tests: fixtures, conftest, helpers. Passing one of
+# these to a runner either fails or runs nothing.
+NOT_A_TEST = re.compile(r"(^|/)(conftest\.py|__init__\.py|(test_|spec_)?helpers?\.\w+|utils?\.\w+|"
+                        r"__snapshots__/|fixtures?/|testdata/|mocks?/|__mocks__/|factories/|support/)", re.I)
+IS_TEST = {
+    ".go": re.compile(r"_test\.go$"),
+    ".py": re.compile(r"(^|/)(test_[^/]*|[^/]*_test|tests?)\.py$"),
+    ".rb": re.compile(r"_(test|spec)\.rb$"),
+    ".exs": re.compile(r"_test\.exs$"),
+    ".php": re.compile(r"(Test|Cest|\.test)\.php$|/[a-zA-Z]*[Tt]ests?/[^/]+\.php$"),
+}
+
+
+def pick_tests(dest, test_files):
+    """(language, setup, files) for the largest group of test files that one runner can take."""
+    groups = {}
+    for t in test_files:
+        ext = os.path.splitext(t)[1].lower()
+        if ext not in BY_EXT or not os.path.exists(os.path.join(dest, t)):
+            continue
+        rx = IS_TEST.get(ext)
+        if (rx and not rx.search(t)) or NOT_A_TEST.search(t):
+            continue
+        groups.setdefault(BY_EXT[ext][0], []).append(t)
+    if not groups:
+        return None
+    lang, files = max(groups.items(), key=lambda kv: len(kv[1]))
+    ext = os.path.splitext(files[0])[1].lower()
+    # one package per instance: the files that share the first one's nearest manifest
+    return lang, BY_EXT[ext][1], files[:12]
+
+
+def execute(r, dest):
+    """Run a Runner once: (exit code, evidence or None on timeout, tail of the output)."""
+    if r.kind == "pytest":
+        return run_pytest(r, dest)
+    for p in glob.glob(r.out, recursive=True) if r.out else []:
+        if os.path.isfile(p):
+            os.remove(p)
+    limit = 1800 if r.kind in ("cargo test", "maven", "gradle", "dotnet test") else TEST_T
+    t0 = time.time()
+    rc, out = run(r.argv, cwd=os.path.join(dest, r.cwd), timeout=limit, env=r.env)
+    if rc == 124 and time.time() - t0 >= limit - 1:
+        return rc, None, out
+    files = glob.glob(r.out, recursive=True) if r.out else []
+    ev = {
+        "go test": lambda: parse_go(out), "vitest": lambda: parse_js_json(r.out),
+        "jest": lambda: parse_js_json(r.out), "bun": lambda: parse_junit(files),
+        "node": lambda: parse_junit(files), "mocha": lambda: parse_mocha(out),
+        "cargo test": lambda: parse_cargo(out), "rspec": lambda: parse_rspec(r.out),
+        "minitest": lambda: parse_minitest(out), "dotnet test": lambda: parse_trx(files),
+        "maven": lambda: parse_junit(files), "gradle": lambda: parse_junit(files),
+        "pest": lambda: parse_junit(files), "phpunit": lambda: parse_junit(files),
+        "simple-phpunit": lambda: parse_junit(files), "mix test": lambda: parse_mix(out),
+    }[r.kind]()
+    if not ev["why"] and rc != 0:
+        ev["why"] = " ".join(out[-400:].split())
+    return rc, ev, out[-900:]
+
+
+def command(r):
+    return (f"cd {shlex.quote(r.cwd)} && " if r.cwd else "") + shlex.join(r.argv)
