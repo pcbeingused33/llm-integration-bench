@@ -5,5 +5,10 @@
  "LottieFiles/dotlottie-web": {"after": [["npx", "playwright", "install", "--with-deps", "chromium"]]},
  "rhesis-ai/rhesis": {"package": {"tests/sdk": "sdk", "tests/backend": "apps/backend", "tests/penelope": "penelope"}},
  "StarTrail-org/LEANN": {"package": {"tests": "packages/leann-core"}},
- "temporalio/ai-integrations": {"env": {"UV_NO_EDITABLE": "1"}}
+ "temporalio/ai-integrations": {"env": {"UV_NO_EDITABLE": "1"}},
+ "temporalio/sdk-ruby": {"after": [["sh", "-c", "cd temporalio && bundle exec rake compile"]]},
+ "temporalio/sdk-python": {"after": [["sh", "-c", "VIRTUAL_ENV=$PWD/.venv .venv/bin/maturin develop --uv"]]},
+ "dataiku/kiji-proxy": {"env": {"CGO_LDFLAGS": "-L{repo}/build/tokenizers"}, "after": [["make", "setup-tokenizers"]]},
+ "TriliumNext/Trilium": {"after": [["pnpm", "--filter", "@triliumnext/pdfjs-viewer", "run", "build"]]},
+ "kodustech/kodus-ai": {"after": [["cp", "libs/ee/configs/environment/environment.dev.ts", "libs/ee/configs/environment/environment.ts"]]}
 }

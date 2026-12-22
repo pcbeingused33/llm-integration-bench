@@ -141,6 +141,34 @@ class Parsers(unittest.TestCase):
         out = "ImportError while loading conftest 'c.py'.\nc.py:1: in <module>\nE   ImportError: libfoo.so is missing\n"
         self.assertIn("libfoo.so is missing", runners.reason("pytest", out))
 
+    def test_what_counts_as_a_test_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            files = {"src/utils.test.ts": "", "src/utils.ts": "", "test/helpers.js": "", "test/test_mata.rb": "", "test/test_helper.rb": "",
+                     "tests/Unit/ATestCase.php": "<?php\n    public function testA() {}\n", "tests/TestCase.php": "<?php abstract class TestCase {}\n",
+                     "e2e/a.spec.ts": "import { test } from '@playwright/test'\n"}
+            for name, text in files.items():
+                (Path(d) / name).parent.mkdir(parents=True, exist_ok=True)
+                (Path(d) / name).write_text(text)
+            pick = lambda *names: (runners.pick_tests(d, names) or [None] * 3)[2]
+            self.assertEqual(pick("src/utils.ts", "test/helpers.js", "e2e/a.spec.ts", "src/utils.test.ts"), ["src/utils.test.ts"])
+            self.assertEqual(pick("e2e/a.spec.ts"), ["e2e/a.spec.ts"])
+            self.assertEqual(pick("test/test_helper.rb", "test/test_mata.rb"), ["test/test_mata.rb"])
+            self.assertEqual(pick("tests/TestCase.php", "tests/Unit/ATestCase.php"), ["tests/Unit/ATestCase.php"])
+
+    def test_the_database_server_a_rails_app_wants(self):
+        lock = "GEM\n  specs:\n    mysql2 (0.5.6)\n"
+        self.assertEqual(runners.rails_adapter("# postgres works too\nadapter: mysql2\nencoding: utf8mb4", lock), "mysql2")
+        self.assertEqual(runners.rails_adapter("adapter: postgresql", "GEM\n  specs:\n    pg (1.5)\n"), "postgresql")
+        self.assertEqual(runners.rails_adapter("adapter: <%= ENV['X'] || 'trilogy' %>", ""), "trilogy")
+        self.assertEqual(runners.rails_adapter("adapter: sqlite3", ""), "")
+
+    def test_npm_peers_are_added_when_one_is_missing(self):
+        r = runners.Runner("vitest", ["npx", "-y", "vitest", "run"], peers=["", ["true"]])
+        out = "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'vite' imported from /x/cli.js"
+        with tempfile.TemporaryDirectory() as d:
+            self.assertTrue(runners.adapt(r, out, d))
+            self.assertFalse(runners.adapt(r, out, d))
+
     def test_a_file_that_does_not_load_is_not_a_failed_test(self):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "r.xml"
