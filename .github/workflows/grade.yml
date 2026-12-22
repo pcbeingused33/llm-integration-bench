@@ -8,6 +8,11 @@ on:
       shards:
         description: "Parallel parts"
         default: "10"
+      predictions:
+        description: "Which patches: predictions, or control (a patch that fixes nothing and must resolve none)"
+        type: choice
+        options: [predictions, control]
+        default: predictions
 
 permissions:
   contents: read
@@ -40,11 +45,12 @@ jobs:
       - name: Grade
         env:
           SHARD: ${{ matrix.shard }}
+          WHICH: ${{ inputs.predictions }}
         run: |
           git clone -q --depth 1 https://github.com/pcbeingused33/merge-log-data ../corpus
           mkdir -p out
           python3 -I scripts/grade.py ../corpus eval/sample.json "$BENCH_WORK" "out/grades-${SHARD%%/*}.jsonl" \
-            eval/predictions/*.jsonl --shard "$SHARD" --workers 3
+            "eval/$WHICH"/*.jsonl --shard "$SHARD" --workers 3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
