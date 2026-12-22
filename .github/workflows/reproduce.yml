@@ -107,6 +107,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main  # what was pushed while the parts ran is kept
       - uses: actions/download-artifact@v4
         with:
           path: artifacts

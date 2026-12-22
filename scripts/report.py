@@ -87,12 +87,18 @@ def manifest(corpus, scored, pool):
 
 def evaluation():
     """(rows per model, sample size, ungradeable instances) from eval/, or None."""
-    grades = run_pool.os.path.join(ROOT, "eval", "grades.jsonl")
+    grades = path("eval", "grades.jsonl")
     if not os.path.exists(grades):
         return None
     sample = load(path("eval", "sample.json"), [])
     rows = [json.loads(line) for line in open(grades)]
-    bad = {(r["repo"], r["number"]) for r in rows if r["status"] == "ungradeable"}
+    # a bug counts only when every model has a grade for it, so that all are scored on the same set
+    names = {r["model"] for r in rows}
+    graded = collections.defaultdict(set)
+    for r in rows:
+        if r["status"] != "ungradeable":
+            graded[(r["repo"], r["number"])].add(r["model"])
+    bad = {(s["repo"], s["number"]) for s in sample} - {k for k, v in graded.items() if v == names}
     by = collections.defaultdict(list)
     for r in rows:
         if (r["repo"], r["number"]) not in bad:
@@ -188,8 +194,8 @@ def results(inst, pool, ev, meta):
         solved = collections.Counter((r["repo"], r["number"]) for m in ev["models"] for r in m["rows"] if r["resolved"])
         total = {(r["repo"], r["number"]) for m in ev["models"] for r in m["rows"]}
         L += [f"{sum(solved[t] == len(names) for t in total)} of the {len(total)} bugs are resolved by every model and "
-              f"{sum(solved[t] == 0 for t in total)} by none. {ev['bad']} sampled bugs are left out because the reference "
-              "fix did not repeat on the grading machine.", ""]
+              f"{sum(solved[t] == 0 for t in total)} by none. {ev['bad']} of the {len(ev['sample'])} sampled bugs are left "
+              "out: the merged fix did not repeat on the grading machine, or the repository could not be fetched.", ""]
     return "\n".join(L)
 
 
