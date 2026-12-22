@@ -1,0 +1,1633 @@
+[
+ {
+  "repo": "Abilityai/trinity",
+  "number": 4799,
+  "base": "30ce96ecb3a545902733a6907328a0b011a81094",
+  "lang": "Python",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-01T08:02:12Z",
+  "fail_to_pass": [
+   "test_gemini_thinking_tokens::test_thinking_tokens_are_counted_and_priced_as_output"
+  ],
+  "tests_run": [
+   "tests/unit/test_gemini_thinking_tokens.py"
+  ]
+ },
+ {
+  "repo": "Agent-Field/agentfield",
+  "number": 1252,
+  "base": "1b3c68a3e6fb06c5dcd8869245f954fbc931b982",
+  "lang": "Go",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-07T18:18:13Z",
+  "fail_to_pass": [
+   "github.com/Agent-Field/agentfield/sdk/go/harness::TestDashLeadingPromptIsNotReadAsAnOption",
+   "github.com/Agent-Field/agentfield/sdk/go/harness::TestDashLeadingPromptIsNotReadAsAnOption/cursor",
+   "github.com/Agent-Field/agentfield/sdk/go/harness::TestDashLeadingPromptIsNotReadAsAnOption/gemini",
+   "github.com/Agent-Field/agentfield/sdk/go/harness::TestSystemPromptIsPrependedToPrompt",
+   "github.com/Agent-Field/agentfield/sdk/go/harness::TestSystemPromptIsPrependedToPrompt/codex",
+   "github.com/Agent-Field/agentfield/sdk/go/harness::TestSystemPromptIsPrependedToPrompt/cursor",
+   "github.com/Agent-Field/agentfield/sdk/go/harness::TestSystemPromptIsPrependedToPrompt/gemini"
+  ],
+  "tests_run": [
+   "sdk/go/harness/system_prompt_test.go"
+  ]
+ },
+ {
+  "repo": "Agent-Field/agentfield",
+  "number": 1265,
+  "base": "b2d7944b808c2bfc1b73c8cfef3310670c35b532",
+  "lang": "Go",
+  "category": "Retired model defaults",
+  "merged_at": "2026-12-07T17:44:37Z",
+  "fail_to_pass": [
+   "github.com/Agent-Field/agentfield/control-plane/internal/cli::TestDoctorHelpersAndCommand",
+   "github.com/Agent-Field/agentfield/control-plane/internal/cli::TestDoctorHelpersAndCommand/recommended_models_are_not_retired_ones",
+   "github.com/Agent-Field/agentfield/control-plane/internal/cli::TestDoctorHelpersAndCommand/recommended_models_are_not_retired_ones/no_provider_key",
+   "github.com/Agent-Field/agentfield/control-plane/internal/cli::TestDoctorHelpersAndCommand/recommended_models_are_not_retired_ones/openrouter"
+  ],
+  "tests_run": [
+   "control-plane/internal/cli/doctor_additional_test.go"
+  ]
+ },
+ {
+  "repo": "Agent-Field/agentfield",
+  "number": 1277,
+  "base": "cc6e6652b2a1ab388a98f3bf4f396516a27ba999",
+  "lang": "TypeScript",
+  "category": "Errors, retries and limits",
+  "merged_at": "2026-12-07T20:26:25Z",
+  "fail_to_pass": [
+   "harness_provider_codex.test.ts::codex provider signal handling reports a signal-killed CLI as a crash even with partial output",
+   "harness_provider_gemini.test.ts::gemini provider signal handling reports a signal-killed CLI as a crash even with partial output"
+  ],
+  "tests_run": [
+   "sdk/typescript/tests/harness_provider_codex.test.ts",
+   "sdk/typescript/tests/harness_provider_gemini.test.ts"
+  ]
+ },
+ {
+  "repo": "BlockRunAI/blockrun-llm-ts",
+  "number": 151,
+  "base": "27dbcd2a07c391a87e3f1cc176dfa3972a09f75b",
+  "lang": "TypeScript",
+  "category": "Errors, retries and limits",
+  "merged_at": "2026-12-11T23:18:57Z",
+  "fail_to_pass": [
+   "anthropic-messages-surface.test.ts::AnthropicClient.messages exposes the SDK resource messages.batches is the batches resource, not a function",
+   "anthropic-messages-surface.test.ts::AnthropicClient.messages exposes the SDK resource messages.stream() returns a MessageStream with .on() and .finalMessage()"
+  ],
+  "tests_run": [
+   "test/unit/anthropic-messages-surface.test.ts"
+  ]
+ },
+ {
+  "repo": "BlockRunAI/blockrun-llm-ts",
+  "number": 155,
+  "base": "c1e519faa7625b308d6b7af4ef9d4e3197a47222",
+  "lang": "TypeScript",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-12T21:52:45Z",
+  "fail_to_pass": [
+   "stream-search.test.ts::chatCompletionStream forwards Live Search routes a blockrun/* alias that asks for search onto xai/* and still sends search_parameters",
+   "stream-search.test.ts::chatCompletionStream forwards Live Search sends mode off without pulling the alias onto xai/* (searchParameters wins over search: true)",
+   "stream-search.test.ts::chatCompletionStream forwards Live Search sends snake_case search_parameters for a pinned model, and { mode: on } for the shortcut"
+  ],
+  "tests_run": [
+   "test/unit/stream-search.test.ts"
+  ]
+ },
+ {
+  "repo": "BlockRunAI/blockrun-llm-ts",
+  "number": 158,
+  "base": "c1ad7b11a262c681ae3e7b97c7e9fe6e38f8dbf8",
+  "lang": "TypeScript",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-14T02:27:44Z",
+  "fail_to_pass": [
+   "openai-compat-message-fields.test.ts::OpenAI-compatible non-streaming message fields keeps reasoning_content, thinking and annotations"
+  ],
+  "tests_run": [
+   "test/unit/openai-compat-message-fields.test.ts"
+  ]
+ },
+ {
+  "repo": "ENTERPILOT/GoModel",
+  "number": 1651,
+  "base": "34635d56ef18177521df41ba4f4b445dab2b9f70",
+  "lang": "Go",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-03T09:02:57Z",
+  "fail_to_pass": [
+   "github.com/enterpilot/gomodel/internal/providers/cohere::TestChatCompletionToolResultContent",
+   "github.com/enterpilot/gomodel/internal/providers/cohere::TestChatCompletionToolResultContent/text_and_image"
+  ],
+  "tests_run": [
+   "internal/providers/cohere/cohere_test.go"
+  ]
+ },
+ {
+  "repo": "EverMind-AI/Raven",
+  "number": 1544,
+  "base": "b5e3b05dbe495e14340efbffd3de68d279823ec9",
+  "lang": "Python",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-09T03:47:22Z",
+  "fail_to_pass": [
+   "tests.test_agents_research_flow_budget_note::test_budget_warning_counts_separately_reported_prompt_cache",
+   "tests.test_agents_research_flow_budget_note::test_falsy_non_bool_flag_counts_cache_like_the_agent_loop",
+   "tests.test_agents_research_flow_budget_note::test_non_finite_cache_counter_counts_as_unreadable",
+   "tests.test_agents_research_flow_budget_note::test_one_unreadable_cache_counter_keeps_the_readable_ones",
+   "tests.test_agents_research_flow_budget_note::test_reported_total_does_not_override_the_window_counters",
+   "tests.test_agents_research_flow_budget_note::test_separately_reported_cache_accepts_numeric_string_counters"
+  ],
+  "tests_run": [
+   "tests/test_agents_research_flow_budget_note.py"
+  ]
+ },
+ {
+  "repo": "EverMind-AI/Raven",
+  "number": 1580,
+  "base": "d5ba8561af93581e3c6c6631bfe2f3aed5f3bdd6",
+  "lang": "Python",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-15T02:55:16Z",
+  "fail_to_pass": [
+   "tests.test_subagent_openai_backend::test_a_streamed_error_frame_fails_the_call_instead_of_returning_the_partial_text",
+   "tests.test_subagent_openai_backend::test_a_streamed_error_frame_still_records_the_usage_it_carries"
+  ],
+  "tests_run": [
+   "tests/test_subagent_openai_backend.py"
+  ]
+ },
+ {
+  "repo": "FalkorDB/GraphRAG-SDK",
+  "number": 483,
+  "base": "907ae84c87926be75a55e5bf8952273056e5ab37",
+  "lang": "Python",
+  "category": "RAG and vector stores",
+  "merged_at": "2026-12-14T13:32:01Z",
+  "fail_to_pass": [
+   "tests.test_cached_chunk_extraction.TestProvenanceRemap::test_duplicate_old_chunk_texts_are_extracted_again"
+  ],
+  "tests_run": [
+   "graphrag_sdk/tests/test_cached_chunk_extraction.py",
+   "graphrag_sdk/tests/test_cached_chunk_extraction_edges.py"
+  ]
+ },
+ {
+  "repo": "GoogleCloudPlatform/BigQuery-Agent-Analytics-SDK",
+  "number": 904,
+  "base": "9375d938f420dc57214debb1be35e615b14d0206",
+  "lang": "Python",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-18T04:18:29Z",
+  "fail_to_pass": [
+   "tests.test_udf_kernels.TestEvalSummaryJson::test_none_and_non_finite_inputs_produce_valid_json",
+   "tests.test_udf_sql_generation.TestBodyParity::test_generate_udf_validates_project_and_dataset",
+   "tests.test_udf_sql_generation.TestBodyParity::test_normalize_event_label_parity",
+   "tests.test_udf_sql_generation.TestBodyParity::test_udf_null_zero_budget_and_non_finite_parity"
+  ],
+  "tests_run": [
+   "tests/test_udf_kernels.py",
+   "tests/test_udf_sql_generation.py"
+  ]
+ },
+ {
+  "repo": "MemMachine/MemMachine",
+  "number": 1955,
+  "base": "618b7a7964178d46fdf055b99fd399006f116b56",
+  "lang": "Python",
+  "category": "RAG and vector stores",
+  "merged_at": "2026-12-08T18:40:45Z",
+  "fail_to_pass": [
+   "packages.server.server_tests.memmachine_server.common.vector_store.test_sqlite_vec_vector_store.TestMoreRecordsThanOneStatementCanBind::test_delete_removes_more_records_than_one_statement_can_bind",
+   "packages.server.server_tests.memmachine_server.common.vector_store.test_sqlite_vec_vector_store.TestMoreRecordsThanOneStatementCanBind::test_query_returns_more_matches_than_one_statement_can_bind",
+   "packages.server.server_tests.memmachine_server.common.vector_store.test_sqlite_vector_store.TestMoreRecordsThanOneStatementCanBind::test_delete_removes_more_records_than_one_statement_can_bind",
+   "packages.server.server_tests.memmachine_server.common.vector_store.test_sqlite_vector_store.TestMoreRecordsThanOneStatementCanBind::test_query_returns_more_matches_than_one_statement_can_bind",
+   "packages.server.server_tests.memmachine_server.common.vector_store.test_sqlite_vector_store.TestMoreRecordsThanOneStatementCanBind::test_restart_replays_more_pending_operations_than_one_statement_can_bind",
+   "packages.server.server_tests.memmachine_server.common.vector_store.test_sqlite_vector_store.TestMoreRecordsThanOneStatementCanBind::test_upsert_more_records_than_one_statement_can_bind"
+  ],
+  "tests_run": [
+   "packages/server/server_tests/memmachine_server/common/vector_store/test_sqlite_vec_vector_store.py",
+   "packages/server/server_tests/memmachine_server/common/vector_store/test_sqlite_vector_store.py"
+  ]
+ },
+ {
+  "repo": "MervinPraison/PraisonAI",
+  "number": 6974,
+  "base": "f5cfc0d7960381cf5865b2e6283861ed4efad89b",
+  "lang": "TypeScript",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-02T06:31:42Z",
+  "fail_to_pass": [
+   "openai-stream-usage.test.ts::OpenAIProvider.streamText usage requests usage on OpenAI and reads the trailing empty-choices chunk",
+   "openai-stream-usage.test.ts::OpenAIProvider.streamText usage uses a compatible endpoint\u2019s latest content usage if there is no terminal usage"
+  ],
+  "tests_run": [
+   "src/praisonai-ts/tests/unit/llm/openai-stream-usage.test.ts"
+  ]
+ },
+ {
+  "repo": "MervinPraison/PraisonAI",
+  "number": 7350,
+  "base": "acdfd12b14d10567fccc58777506301900403108",
+  "lang": "TypeScript",
+  "category": "Concurrency and async",
+  "merged_at": "2026-12-10T12:31:28Z",
+  "fail_to_pass": [
+   "mcp-tools-pagination.test.ts::MCP tools/list pagination MCP loads tools from every page",
+   "mcp-tools-pagination.test.ts::MCP tools/list pagination MCPClient loads tools from every page",
+   "mcp-tools-pagination.test.ts::MCP tools/list pagination MCPHttpStreaming loads tools from every page",
+   "mcp-tools-pagination.test.ts::MCP tools/list pagination MCPSse loads tools from every page",
+   "mcp-tools-pagination.test.ts::MCP tools/list pagination bounds discovery even when each cursor is different",
+   "mcp-tools-pagination.test.ts::MCP tools/list pagination createMCP returns tools from every page",
+   "mcp-tools-pagination.test.ts::MCP tools/list pagination reconnects during HTTP discovery after abort",
+   "mcp-tools-pagination.test.ts::MCP tools/list pagination reconnects during HTTP discovery after late response",
+   "mcp-tools-pagination.test.ts::MCP tools/list pagination rejects pending WebSocket discovery and leaves the replacement open",
+   "mcp-tools-pagination.test.ts::MCP tools/list pagination shares initial discovery and retries after closing a failed connection",
+   "mcp-tools-pagination.test.ts::MCP tools/list pagination stops when the server repeats a cursor"
+  ],
+  "tests_run": [
+   "src/praisonai-ts/tests/unit/mcp-tools-pagination.test.ts"
+  ]
+ },
+ {
+  "repo": "MervinPraison/PraisonAI",
+  "number": 7580,
+  "base": "78832da2506d30791cae95b82c8b91d71bf76275",
+  "lang": "TypeScript",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-14T09:24:08Z",
+  "fail_to_pass": [
+   "anthropic-stream-tool-args.test.ts::AnthropicProvider streamText tool arguments reports an empty object for a tool without parameters (an empty input_json_delta)",
+   "anthropic-stream-tool-args.test.ts::AnthropicProvider streamText tool arguments reports an empty object for a tool without parameters (no input_json_delta)"
+  ],
+  "tests_run": [
+   "src/praisonai-ts/tests/unit/llm/anthropic-stream-tool-args.test.ts"
+  ]
+ },
+ {
+  "repo": "Mirascope/mirascope",
+  "number": 3075,
+  "base": "447d94fd4c84fca99d1b04df059fd2431899273d",
+  "lang": "TypeScript",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-10T21:48:09Z",
+  "fail_to_pass": [
+   "provider.test.ts::OllamaProvider sets ollama providerId, modelId, and providerModelName on call and preserves rawMessage round-trip",
+   "provider.test.ts::OllamaProvider sets ollama providerId, modelId, and providerModelName on contextCall"
+  ],
+  "tests_run": [
+   "typescript/src/llm/providers/ollama/provider.test.ts"
+  ]
+ },
+ {
+  "repo": "OpenCSGs/csghub-server",
+  "number": 1642,
+  "base": "0d408d0bf1b0648066619811a502eb3573079eea",
+  "lang": "Go",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-01T01:25:55Z",
+  "fail_to_pass": [
+   "opencsg.com/csghub-server/aigateway/handler::TestResponseWriterWrapperAudio_UsesInputOutputTokensUsage"
+  ],
+  "tests_run": [
+   "aigateway/handler/response_writer_wrapper_audio_test.go"
+  ]
+ },
+ {
+  "repo": "OpenCSGs/csghub-server",
+  "number": 1652,
+  "base": "b2ffa7f20e43307e6bb920c96d4be680654bfa97",
+  "lang": "Go",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-02T07:03:36Z",
+  "fail_to_pass": [
+   "opencsg.com/csghub-server/aigateway/handler/anthropic::TestE2E_ToChat_Refusal",
+   "opencsg.com/csghub-server/aigateway/handler/anthropic::TestE2E_ToChat_Refusal/buffered",
+   "opencsg.com/csghub-server/aigateway/handler/anthropic::TestE2E_ToChat_Refusal/stream"
+  ],
+  "tests_run": [
+   "aigateway/handler/anthropic/e2e_test.go"
+  ]
+ },
+ {
+  "repo": "OpenCSGs/csghub-server",
+  "number": 1655,
+  "base": "b2ffa7f20e43307e6bb920c96d4be680654bfa97",
+  "lang": "Go",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-03T10:00:50Z",
+  "fail_to_pass": [
+   "opencsg.com/csghub-server/aigateway/handler::TestStreamAudioResponseWriter_KeepsExplicitAllZeroUsage",
+   "opencsg.com/csghub-server/aigateway/handler::TestStreamAudioResponseWriter_KeepsExplicitZeroUsageOverAliases",
+   "opencsg.com/csghub-server/aigateway/handler::TestStreamAudioResponseWriter_SSEUsesInputOutputTokens",
+   "opencsg.com/csghub-server/aigateway/handler::TestStreamAudioResponseWriter_UsesInputOutputTokensUsage",
+   "opencsg.com/csghub-server/aigateway/handler::TestStreamAudioResponseWriter_UsesUsageAfterTextChunks"
+  ],
+  "tests_run": [
+   "aigateway/handler/response_writer_wrapper_audio_test.go"
+  ]
+ },
+ {
+  "repo": "PostHog/posthog-dotnet",
+  "number": 422,
+  "base": "af0cf381a4dcd89e4ec1f34ce7734c42554d62c9",
+  "lang": "C#",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-15T02:01:53Z",
+  "fail_to_pass": [
+   "PostHog.AI.Tests.PostHogOpenAIHandlerTests::PostHog.AI.Tests.PostHogOpenAIHandlerTests.SendAsyncCapturesRefusalFromChatCompletionsStream(privacyMode: False)"
+  ],
+  "tests_run": [
+   "tests/PostHog.AI.Tests/PostHogOpenAIHandlerTests.cs"
+  ]
+ },
+ {
+  "repo": "PostHog/posthog-dotnet",
+  "number": 435,
+  "base": "9257a22aca247fddbd19887a1d87930062c9e471",
+  "lang": "C#",
+  "category": "RAG and vector stores",
+  "merged_at": "2026-12-15T18:37:32Z",
+  "fail_to_pass": [
+   "PostHog.AI.Tests.PostHogOpenAIHandlerTests::PostHog.AI.Tests.PostHogOpenAIHandlerTests.SendAsyncDoesNotCaptureNonModelRequests(method: \"DELETE\", path: \"/v1/responses/resp_123\")",
+   "PostHog.AI.Tests.PostHogOpenAIHandlerTests::PostHog.AI.Tests.PostHogOpenAIHandlerTests.SendAsyncDoesNotCaptureNonModelRequests(method: \"GET\", path: \"/v1/chat/completions\")",
+   "PostHog.AI.Tests.PostHogOpenAIHandlerTests::PostHog.AI.Tests.PostHogOpenAIHandlerTests.SendAsyncDoesNotCaptureNonModelRequests(method: \"GET\", path: \"/v1/models\")",
+   "PostHog.AI.Tests.PostHogOpenAIHandlerTests::PostHog.AI.Tests.PostHogOpenAIHandlerTests.SendAsyncDoesNotCaptureNonModelRequests(method: \"GET\", path: \"/v1/responses/resp_123\")",
+   "PostHog.AI.Tests.PostHogOpenAIHandlerTests::PostHog.AI.Tests.PostHogOpenAIHandlerTests.SendAsyncDoesNotCaptureNonModelRequests(method: \"POST\", path: \"/v1/files\")",
+   "PostHog.AI.Tests.PostHogOpenAIHandlerTests::PostHog.AI.Tests.PostHogOpenAIHandlerTests.SendAsyncDoesNotCaptureNonModelRequests(method: \"POST\", path: \"/v1/responses/resp_123/cancel\")"
+  ],
+  "tests_run": [
+   "tests/PostHog.AI.Tests/PostHogOpenAIHandlerTests.cs"
+  ]
+ },
+ {
+  "repo": "PostHog/posthog-dotnet",
+  "number": 440,
+  "base": "57aa34562c52fdf1351e16aac89706d538a14dfd",
+  "lang": "C#",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-19T01:01:48Z",
+  "fail_to_pass": [
+   "PostHog.AI.Tests.PostHogOpenAIHandlerTests::PostHog.AI.Tests.PostHogOpenAIHandlerTests.SendAsyncCapturesMixedIndexedAndUnindexedStreamedToolCalls",
+   "PostHog.AI.Tests.PostHogOpenAIHandlerTests::PostHog.AI.Tests.PostHogOpenAIHandlerTests.SendAsyncCapturesParallelStreamedToolCallsWithoutIndex",
+   "PostHog.AI.Tests.PostHogOpenAIHandlerTests::PostHog.AI.Tests.PostHogOpenAIHandlerTests.SendAsyncCapturesParallelStreamedToolCallsWithoutIndexOrId",
+   "PostHog.AI.Tests.PostHogOpenAIHandlerTests::PostHog.AI.Tests.PostHogOpenAIHandlerTests.SendAsyncPreservesIdAndNameWhenContinuationDeltaHasEmptyStrings"
+  ],
+  "tests_run": [
+   "tests/PostHog.AI.Tests/PostHogOpenAIHandlerTests.cs"
+  ]
+ },
+ {
+  "repo": "TanStack/ai",
+  "number": 2300,
+  "base": "ee160dc2ddb56ab7368182d177f07a6b6cf8e7e9",
+  "lang": "TypeScript",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-04T03:19:29Z",
+  "fail_to_pass": [
+   "define-agent-results.test.ts::defineAgent promise results leaves the text of tool-call children out of the parent text",
+   "stream-to-response.test.ts::streamToText leaves out the text of a child that a tool call started"
+  ],
+  "tests_run": [
+   "packages/ai/tests/define-agent-results.test.ts",
+   "packages/ai/tests/stream-to-response.test.ts"
+  ]
+ },
+ {
+  "repo": "TanStack/ai",
+  "number": 2302,
+  "base": "e3ce4680c4e99c301e0ab96e91df4b3cf24a1ea9",
+  "lang": "TypeScript",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-15T08:02:04Z",
+  "fail_to_pass": [
+   "openrouter-responses-adapter.test.ts::OpenRouter responses adapter \u2014 usage on errors chatStream finishes a max_output_tokens response.incomplete with length and usage",
+   "openrouter-responses-adapter.test.ts::OpenRouter responses adapter \u2014 usage on errors does not repeat text that was already streamed when the response hits max_output_tokens",
+   "openrouter-responses-adapter.test.ts::OpenRouter responses adapter \u2014 usage on errors finishes a content_filter response.incomplete with finishReason content_filter",
+   "openrouter-responses-adapter.test.ts::OpenRouter responses adapter \u2014 usage on errors recovers terminal-only text and finishes with length on a max_output_tokens response.incomplete"
+  ],
+  "tests_run": [
+   "packages/ai-openrouter/tests/openrouter-responses-adapter.test.ts",
+   "testing/e2e/src/routeTree.gen.ts",
+   "testing/e2e/src/routes/api.openrouter-responses-incomplete.ts",
+   "testing/e2e/tests/openrouter-responses-incomplete.spec.ts"
+  ]
+ },
+ {
+  "repo": "TanStack/ai",
+  "number": 2324,
+  "base": "1c55fd51d2fcafb84f59295736bc42f6d2353868",
+  "lang": "TypeScript",
+  "category": "Errors, retries and limits",
+  "merged_at": "2026-12-09T22:03:37Z",
+  "fail_to_pass": [
+   "abort-signal-wire.test.ts::Mistral embedding adapter aborts the provider request createEmbeddings keeps timeoutMs when the caller passes a signal"
+  ],
+  "tests_run": [
+   "packages/ai-mistral/tests/abort-signal-wire.test.ts"
+  ]
+ },
+ {
+  "repo": "Tencent/AI-Infra-Guard",
+  "number": 869,
+  "base": "6945d2309233c071501065b83ff9ce130fdb2faf",
+  "lang": "Python",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-09T02:11:41Z",
+  "fail_to_pass": [
+   "tests.test_common.CallApiForNumberAnthropicTests::test_anthropic_extracts_text_block_after_thinking_block",
+   "tests.test_common.CallApiForNumberAnthropicTests::test_anthropic_returns_none_when_only_thinking_block_present"
+  ],
+  "tests_run": [
+   "services/api_checker/tests/test_common.py"
+  ]
+ },
+ {
+  "repo": "ThinkInAIXYZ/deepchat",
+  "number": 2599,
+  "base": "6e8b03c9cc4aa96e74fdb295eedda213ba6771c5",
+  "lang": "TypeScript",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-04T04:07:12Z",
+  "fail_to_pass": [
+   "auxiliaryModels.test.ts::validates draft credentials without a sampling override",
+   "providerRuntime.test.ts::ProviderRuntime Integration Tests Draft credential validation validates anthropic without background catalog writes or replacing the live instance"
+  ],
+  "tests_run": [
+   "test/main/agent/dim/auxiliaryModels.test.ts",
+   "test/main/provider/providerRuntime.test.ts"
+  ]
+ },
+ {
+  "repo": "ThinkInAIXYZ/deepchat",
+  "number": 2724,
+  "base": "e02e320c5360579c8dadeae37660761319a7eccf",
+  "lang": "TypeScript",
+  "category": "Concurrency and async",
+  "merged_at": "2026-12-21T03:57:03Z",
+  "fail_to_pass": [
+   "mcpClient.test.ts::McpClient Runtime Command Processing Tests MCP list pagination follows nextCursor across pages in listPrompts and guards against repeated cursors",
+   "mcpClient.test.ts::McpClient Runtime Command Processing Tests MCP list pagination follows nextCursor across pages in listResources and guards against repeated cursors",
+   "mcpClient.test.ts::McpClient Runtime Command Processing Tests MCP list pagination follows nextCursor across pages in listTools and guards against repeated cursors"
+  ],
+  "tests_run": [
+   "test/main/mcp/mcpClient.test.ts"
+  ]
+ },
+ {
+  "repo": "ThinkInAIXYZ/deepchat",
+  "number": 2727,
+  "base": "e02e320c5360579c8dadeae37660761319a7eccf",
+  "lang": "TypeScript",
+  "category": "Concurrency and async",
+  "merged_at": "2026-12-21T03:57:13Z",
+  "fail_to_pass": [
+   "anthropicProvider.test.ts::AiSdkProvider anthropic paginates remote models using has_more and last_id",
+   "geminiProvider.test.ts::AiSdkProvider gemini paginates remote models using nextPageToken"
+  ],
+  "tests_run": [
+   "test/main/provider/anthropicProvider.test.ts",
+   "test/main/provider/geminiProvider.test.ts"
+  ]
+ },
+ {
+  "repo": "Twigpine/openclaude",
+  "number": 2602,
+  "base": "8e33fdbec59106e28fac668a595de96f57bced6f",
+  "lang": "TypeScript",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-07T15:39:17Z",
+  "fail_to_pass": [
+   "::keeps tool call indexes unique across Ollama stream chunks"
+  ],
+  "tests_run": [
+   "src/services/api/openaiShim/ollamaAdapter.test.ts"
+  ]
+ },
+ {
+  "repo": "Twigpine/openclaude",
+  "number": 2617,
+  "base": "be214d9480400f18c1ea19efa6e1349d0ef495d9",
+  "lang": "TypeScript",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-14T01:21:13Z",
+  "fail_to_pass": [
+   "::forwards native Ollama in-stream error NDJSON lines as OpenAI SSE error events",
+   "::the fa\u00e7ade does not complete or repeat a native Ollama stream when an error follows done:true",
+   "::the fa\u00e7ade keeps visible text before an unclosed think tag when the stream errors",
+   "::the fa\u00e7ade throws APIError when native Ollama streaming returns an in-stream error line"
+  ],
+  "tests_run": [
+   "src/services/api/openaiShim/ollamaAdapter.test.ts"
+  ]
+ },
+ {
+  "repo": "Twigpine/openclaude",
+  "number": 2683,
+  "base": "d70d40a1b5302ffa3fa27c8b2ebdb22e511ee1b8",
+  "lang": "TypeScript",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-20T23:07:15Z",
+  "fail_to_pass": [
+   "::Gemini Vertex client uses the .rep host for the eu multi-region",
+   "::Gemini Vertex client uses the .rep host for the us multi-region",
+   "::native report uses the .rep host for the eu Vertex multi-region",
+   "::native report uses the .rep host for the us Vertex multi-region"
+  ],
+  "tests_run": [
+   "src/services/api/geminiVertexClient.test.ts",
+   "src/utils/diagnostics/issueReport.test.ts"
+  ]
+ },
+ {
+  "repo": "agentscope-ai/agentscope-go",
+  "number": 244,
+  "base": "c6094b903d0267d0c76789d2ec8585fe11748bd3",
+  "lang": "Go",
+  "category": "Retired model defaults",
+  "merged_at": "2026-12-09T06:48:34Z",
+  "fail_to_pass": [
+   "github.com/agentscope-ai/agentscope-go/v2/pkg/agentscope/tts::TestGeminiTTSModel_Synthesize_MockServer",
+   "github.com/agentscope-ai/agentscope-go/v2/pkg/agentscope/tts::TestGetTTSModelCard_Gemini38FlashTTS",
+   "github.com/agentscope-ai/agentscope-go/v2/pkg/agentscope/tts::TestNewGeminiTTSModel_Defaults"
+  ],
+  "tests_run": [
+   "pkg/agentscope/tts/gemini_test.go",
+   "pkg/agentscope/tts/model_card_test.go"
+  ]
+ },
+ {
+  "repo": "cisco-ai-defense/mcp-scanner",
+  "number": 297,
+  "base": "21a87b4bc818c2e279d9af6cf5b20ed386dfc9b5",
+  "lang": "Python",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-04T22:39:13Z",
+  "fail_to_pass": [
+   "tests.test_llm_analyzer.TestLLMAnalyzer::test_make_llm_request_omits_temperature_for_opus_47[anthropic/claude-opus-4-7]"
+  ],
+  "tests_run": [
+   "tests/test_llm_analyzer.py"
+  ]
+ },
+ {
+  "repo": "comet-ml/opik",
+  "number": 10491,
+  "base": "e60bc8ba74a653b2ad4b5f89a5de3e1774d90e86",
+  "lang": "Python",
+  "category": "Concurrency and async",
+  "merged_at": "2026-12-17T12:36:42Z",
+  "fail_to_pass": [
+   "tests.unit.utils.toolcalling.test_mcp_remote_runtime::test_list_all_session_tools__does_not_mask_type_error",
+   "tests.unit.utils.toolcalling.test_mcp_remote_runtime::test_list_all_session_tools__follows_cursor_on_real_mcp_types",
+   "tests.unit.utils.toolcalling.test_mcp_remote_runtime::test_list_all_session_tools__follows_next_cursor[_CursorOnlySession]",
+   "tests.unit.utils.toolcalling.test_mcp_remote_runtime::test_list_all_session_tools__follows_next_cursor[_PagedSession]",
+   "tests.unit.utils.toolcalling.test_mcp_remote_runtime::test_list_all_session_tools__raises_on_bad_cursor[-invalid nextCursor]",
+   "tests.unit.utils.toolcalling.test_mcp_remote_runtime::test_list_all_session_tools__raises_on_bad_cursor[5-invalid nextCursor]",
+   "tests.unit.utils.toolcalling.test_mcp_remote_runtime::test_list_all_session_tools__raises_on_bad_cursor[loop-repeated nextCursor]",
+   "tests.unit.utils.toolcalling.test_mcp_remote_runtime::test_list_all_session_tools__raises_on_page_limit",
+   "tests.unit.utils.toolcalling.test_mcp_remote_runtime::test_list_tools__returns_every_page[remote]",
+   "tests.unit.utils.toolcalling.test_mcp_remote_runtime::test_list_tools__returns_every_page[stdio]"
+  ],
+  "tests_run": [
+   "sdks/opik_optimizer/tests/unit/utils/toolcalling/test_mcp_remote_runtime.py"
+  ]
+ },
+ {
+  "repo": "cyberark/simple-llm-eval",
+  "number": 511,
+  "base": "9bf48df30acc121575aa6ca040dcc3692c5bd614",
+  "lang": "Python",
+  "category": "Retired model defaults",
+  "merged_at": "2026-12-10T08:05:03Z",
+  "fail_to_pass": [
+   "tests.unit.test_judges::test_gemini_judge",
+   "tests.unit.test_judges::test_gemini_judge_default_model_completion"
+  ],
+  "tests_run": [
+   "tests/unit/test_judges.py"
+  ]
+ },
+ {
+  "repo": "dagucloud/dagu",
+  "number": 4628,
+  "base": "2db4a3bbdb40d15173291aa6e099539de750fda1",
+  "lang": "Go",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-05T01:01:33Z",
+  "fail_to_pass": [
+   "github.com/dagucloud/dagu/v2/internal/llm/providers/anthropic::TestStreamResponse_PreservesStopReason"
+  ],
+  "tests_run": [
+   "internal/llm/providers/anthropic/anthropic_test.go"
+  ]
+ },
+ {
+  "repo": "dagucloud/dagu",
+  "number": 4679,
+  "base": "09649f07e6888988987581dcdc7de66b2e59f9e1",
+  "lang": "Go",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-05T23:17:36Z",
+  "fail_to_pass": [
+   "github.com/dagucloud/dagu/v2/internal/llm/providers/gemini::TestStreamResponse_ToolUsePromptTokens"
+  ],
+  "tests_run": [
+   "internal/llm/providers/gemini/gemini_test.go"
+  ]
+ },
+ {
+  "repo": "dagucloud/dagu",
+  "number": 5210,
+  "base": "9b739466d71e31af4034937afc1f64f12987f1fc",
+  "lang": "Go",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-19T03:39:49Z",
+  "fail_to_pass": [
+   "github.com/dagucloud/dagu/v2/internal/llm/providers/openai::TestBuildRequestBody_SamplingParameters",
+   "github.com/dagucloud/dagu/v2/internal/llm/providers/openai::TestBuildRequestBody_SamplingParameters/gpt-5",
+   "github.com/dagucloud/dagu/v2/internal/llm/providers/openai::TestBuildRequestBody_SamplingParameters/gpt-5-mini",
+   "github.com/dagucloud/dagu/v2/internal/llm/providers/openai::TestBuildRequestBody_SamplingParameters/gpt-5-nano_dated",
+   "github.com/dagucloud/dagu/v2/internal/llm/providers/openai::TestBuildRequestBody_SamplingParameters/gpt-5_dated",
+   "github.com/dagucloud/dagu/v2/internal/llm/providers/openai::TestBuildRequestBody_SamplingParameters/o1",
+   "github.com/dagucloud/dagu/v2/internal/llm/providers/openai::TestBuildRequestBody_SamplingParameters/o3-mini"
+  ],
+  "tests_run": [
+   "internal/llm/providers/openai/openai_test.go"
+  ]
+ },
+ {
+  "repo": "dataiku/kiji-proxy",
+  "number": 706,
+  "base": "9e443337075407f1b5a7ba89b175798497cf5950",
+  "lang": "Python",
+  "category": "Parsing and validation",
+  "merged_at": "2026-12-11T15:16:38Z",
+  "fail_to_pass": [
+   "tests.test_eval_scripts_checkpoint_load::test_compare_models_loads_saved_architecture",
+   "tests.test_eval_scripts_checkpoint_load::test_eval_model_detailed_loads_saved_architecture"
+  ],
+  "tests_run": [
+   "tests/test_eval_scripts_checkpoint_load.py"
+  ]
+ },
+ {
+  "repo": "dbcli/mycli",
+  "number": 2492,
+  "base": "218b8a2a6e22e93738799f0ab7721e6aaa817b9e",
+  "lang": "Python",
+  "category": "Parsing and validation",
+  "merged_at": "2026-12-03T08:34:40Z",
+  "fail_to_pass": [
+   "mycli_test.pytests.test_special_llm::test_get_schema_and_sample_data_use_cache_and_skip_bad_rows",
+   "mycli_test.pytests.test_special_llm::test_get_schema_groups_columns_without_group_concat_truncation",
+   "mycli_test.pytests.test_special_llm::test_sql_using_llm_success"
+  ],
+  "tests_run": [
+   "mycli_test/pytests/test_special_llm.py"
+  ]
+ },
+ {
+  "repo": "dgtlmoon/changedetection.io",
+  "number": 5032,
+  "base": "2c15b77c977d2a5ea82737c719aea99d5a8ee4a4",
+  "lang": "Python",
+  "category": "Parsing and validation",
+  "merged_at": "2026-12-20T20:10:22Z",
+  "fail_to_pass": [
+   "tests.llm.test_llm_restock_plugin.TestLLMRestockReusableHelpers::test_parse_restock_reply[raw7-expected7]",
+   "tests.llm.test_llm_restock_plugin.TestLLMRestockReusableHelpers::test_parse_restock_reply[raw8-expected8]",
+   "tests.llm.test_llm_restock_plugin.TestLLMRestockReusableHelpers::test_parse_restock_reply[raw9-expected9]"
+  ],
+  "tests_run": [
+   "changedetectionio/tests/llm/test_llm_restock_plugin.py"
+  ]
+ },
+ {
+  "repo": "docker/docker-agent",
+  "number": 5058,
+  "base": "2a206fe9ec182f875593ee8d52dab04929eb8ca8",
+  "lang": "Go",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-01T14:57:56Z",
+  "fail_to_pass": [
+   "github.com/docker/docker-agent/pkg/runtime::TestModelPickerRecordsOverrideOnSession"
+  ],
+  "tests_run": [
+   "pkg/runtime/background_worktree_test.go",
+   "pkg/runtime/model_picker_test.go"
+  ]
+ },
+ {
+  "repo": "docker/docker-agent",
+  "number": 5258,
+  "base": "39d250c2832c88e5ea38c64fafa275cd0ae91ff7",
+  "lang": "Go",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-18T21:27:08Z",
+  "fail_to_pass": [
+   "github.com/docker/docker-agent/pkg/model/provider/anthropic::TestConvertMessages_ToolUseInputKeepsLargeIntegers",
+   "github.com/docker/docker-agent/pkg/model/provider/anthropic::TestConvertMessages_ToolUseInputKeepsLargeIntegers/large_integers",
+   "github.com/docker/docker-agent/pkg/model/provider/anthropic::TestConvertMessages_ToolUseInputKeepsLargeIntegers/null"
+  ],
+  "tests_run": [
+   "pkg/model/provider/anthropic/client_test.go"
+  ]
+ },
+ {
+  "repo": "docker/docker-agent-action",
+  "number": 158,
+  "base": "9cc4579a797267cb275d5bf821884d9f66b14768",
+  "lang": "TypeScript",
+  "category": "Retired model defaults",
+  "merged_at": "2026-12-03T14:08:44Z",
+  "fail_to_pass": [
+   "agent-models.test.ts::bundled agent models pr-review-mention-reply.yaml does not pin a retired Anthropic model",
+   "agent-models.test.ts::bundled agent models pr-review-reply.yaml does not pin a retired Anthropic model"
+  ],
+  "tests_run": [
+   "src/pr-review-agent/__tests__/agent-models.test.ts"
+  ]
+ },
+ {
+  "repo": "docker/model-runner",
+  "number": 1127,
+  "base": "bf4c302c5ab1e3600e696486ec6be0a57f1649f6",
+  "lang": "Go",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-08T09:35:39Z",
+  "fail_to_pass": [
+   "github.com/docker/model-runner/cmd/cli/commands::TestChatWithNIMDecodesStreamedContent"
+  ],
+  "tests_run": [
+   "cmd/cli/commands/nim_test.go"
+  ]
+ },
+ {
+  "repo": "docker/model-runner",
+  "number": 1129,
+  "base": "1bcfd6877c04951961482d842f2289cac5c60b18",
+  "lang": "Go",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-08T21:43:44Z",
+  "fail_to_pass": [
+   "github.com/docker/model-runner/pkg/responses::TestTransformRequestToChatCompletion_ReplayedToolLoop",
+   "github.com/docker/model-runner/pkg/responses::TestTransformRequestToChatCompletion_ReplayedToolLoop/parallel_calls_with_array_output",
+   "github.com/docker/model-runner/pkg/responses::TestTransformRequestToChatCompletion_ReplayedToolLoop/single_call",
+   "github.com/docker/model-runner/pkg/responses::TestTransformRequestToChatCompletion_ReplayedToolLoop/text_after_call",
+   "github.com/docker/model-runner/pkg/responses::TestTransformRequestToChatCompletion_ReplayedToolLoop/text_before_and_after_call",
+   "github.com/docker/model-runner/pkg/responses::TestTransformRequestToChatCompletion_ReplayedToolLoop/text_before_call"
+  ],
+  "tests_run": [
+   "pkg/responses/transform_test.go"
+  ]
+ },
+ {
+  "repo": "docker/model-runner",
+  "number": 1130,
+  "base": "1bcfd6877c04951961482d842f2289cac5c60b18",
+  "lang": "Go",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-08T21:43:38Z",
+  "fail_to_pass": [
+   "github.com/docker/model-runner/cmd/cli/desktop::TestChatWithMessagesContext_NonStreamError",
+   "github.com/docker/model-runner/cmd/cli/desktop::TestChatWithMessagesContext_StreamError"
+  ],
+  "tests_run": [
+   "cmd/cli/desktop/desktop_test.go"
+  ]
+ },
+ {
+  "repo": "dynamiq-ai/dynamiq",
+  "number": 1146,
+  "base": "cbd4beac4b2c40624326c133eae9728644bc592d",
+  "lang": "Python",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-03T13:39:28Z",
+  "fail_to_pass": [
+   "tests.unit.nodes.llms.test_openai_native_sdk.TestNativeStreaming::test_interleaved_tool_call_fragments_share_one_index",
+   "tests.unit.nodes.llms.test_openai_native_sdk.TestNativeStreaming::test_parallel_tool_calls_sharing_one_index_stay_separate",
+   "tests.unit.nodes.llms.test_openai_native_sdk.TestNativeStreaming::test_parallel_tool_calls_without_an_index_stay_separate"
+  ],
+  "tests_run": [
+   "tests/unit/nodes/llms/test_openai_native_sdk.py"
+  ]
+ },
+ {
+  "repo": "dynamiq-ai/dynamiq",
+  "number": 1205,
+  "base": "de2710477a26e7e56368932452bd76a92b54465b",
+  "lang": "Python",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-10T12:30:08Z",
+  "fail_to_pass": [
+   "tests.integration.nodes.llms.test_ollama::test_workflow_with_ollama_llm[ollama_chat/llama32-ollama_chat/llama32]"
+  ],
+  "tests_run": [
+   "tests/integration/nodes/llms/test_ollama.py"
+  ]
+ },
+ {
+  "repo": "dynamiq-ai/dynamiq",
+  "number": 1238,
+  "base": "29e46a9959cfb0aed7e982f07064b45d08032463",
+  "lang": "Python",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-21T19:04:21Z",
+  "fail_to_pass": [
+   "tests.unit.nodes.llms.test_refusal::test_refusal_returned_when_content_is_empty",
+   "tests.unit.nodes.llms.test_refusal::test_refusal_returned_when_content_is_none",
+   "tests.unit.nodes.llms.test_refusal::test_streamed_refusal_from_openai_sdk_accumulator_is_preserved"
+  ],
+  "tests_run": [
+   "tests/unit/nodes/llms/test_refusal.py"
+  ]
+ },
+ {
+  "repo": "genkit-ai/genkit-python",
+  "number": 168,
+  "base": "8ee94df1bfd5275ba36840dcae3435f2cad0bb61",
+  "lang": "Python",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-01T20:12:48Z",
+  "fail_to_pass": [
+   "packages.genkit-google-genai.tests.models.gemini_tool_use_tokens_test::test_tool_use_prompt_tokens_reported_in_custom"
+  ],
+  "tests_run": [
+   "packages/genkit-google-genai/tests/models/gemini_tool_use_tokens_test.py"
+  ]
+ },
+ {
+  "repo": "genkit-ai/genkit-python",
+  "number": 180,
+  "base": "1f24d1a7d48cbe637bb7a090d914808df15dc216",
+  "lang": "Python",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-07T22:29:02Z",
+  "fail_to_pass": [
+   "packages.genkit-ollama.tests.models.ollama_models_test::test_generate_finish_reason[None-unknown-False]",
+   "packages.genkit-ollama.tests.models.ollama_models_test::test_generate_finish_reason[None-unknown-True]",
+   "packages.genkit-ollama.tests.models.ollama_models_test::test_generate_finish_reason[length-length-False]",
+   "packages.genkit-ollama.tests.models.ollama_models_test::test_generate_finish_reason[length-length-True]",
+   "packages.genkit-ollama.tests.models.ollama_models_test::test_generate_finish_reason[stop-stop-False]",
+   "packages.genkit-ollama.tests.models.ollama_models_test::test_generate_finish_reason[stop-stop-True]",
+   "packages.genkit-ollama.tests.models.ollama_models_test::test_generate_finish_reason[unknown-unknown-False]",
+   "packages.genkit-ollama.tests.models.ollama_models_test::test_generate_finish_reason[unknown-unknown-True]"
+  ],
+  "tests_run": [
+   "packages/genkit-ollama/tests/models/ollama_models_test.py"
+  ]
+ },
+ {
+  "repo": "genkit-ai/genkit-python",
+  "number": 181,
+  "base": "1f24d1a7d48cbe637bb7a090d914808df15dc216",
+  "lang": "Python",
+  "category": "RAG and vector stores",
+  "merged_at": "2026-12-07T22:31:27Z",
+  "fail_to_pass": [
+   "packages.genkit-ollama.tests.models.embedders_test.TestOllamaEmbedderEmbed::test_embed_multiple_documents_multiple_content"
+  ],
+  "tests_run": [
+   "packages/genkit-ollama/tests/models/embedders_test.py"
+  ]
+ },
+ {
+  "repo": "gptme/gptme",
+  "number": 5672,
+  "base": "d681cc2a5eb5d8d7e0ac1d3fe5bb77366f9776fa",
+  "lang": "Python",
+  "category": "Retired model defaults",
+  "merged_at": "2026-12-06T16:51:40Z",
+  "fail_to_pass": [
+   "tests.test_llm_models_resolution.TestGetSummaryModel::test_known_providers_return_summary_model[openai-luna]"
+  ],
+  "tests_run": [
+   "tests/test_llm_models_resolution.py",
+   "tests/test_summary_model.py"
+  ]
+ },
+ {
+  "repo": "gptme/gptme",
+  "number": 6477,
+  "base": "609ca1bb1618e5418e94f39abc7022ee8b7f829c",
+  "lang": "Python",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-19T23:06:27Z",
+  "fail_to_pass": [
+   "tests.test_llm_openai.TestChatCompletionsRefusal::test_chat_returns_refusal_when_content_is_none",
+   "tests.test_llm_openai.TestChatCompletionsRefusal::test_stream_closes_reasoning_block_before_refusal",
+   "tests.test_llm_openai.TestChatCompletionsRefusal::test_stream_yields_refusal_deltas"
+  ],
+  "tests_run": [
+   "tests/test_llm_openai.py"
+  ]
+ },
+ {
+  "repo": "gptme/gptme",
+  "number": 6478,
+  "base": "c7c020f342ac7cb1231b1528d819ad8c28e1836c",
+  "lang": "Python",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-17T22:48:47Z",
+  "fail_to_pass": [
+   "tests.test_llm_anthropic_stream_usage::test_stream_marks_truncated_response_incomplete[max_tokens-True]",
+   "tests.test_llm_anthropic_stream_usage::test_stream_marks_truncated_response_incomplete[model_context_window_exceeded-True]"
+  ],
+  "tests_run": [
+   "tests/test_llm_anthropic_stream_usage.py"
+  ]
+ },
+ {
+  "repo": "gptme/gptme-contrib",
+  "number": 2762,
+  "base": "2de8ec64bb0af416d15f0e0b11d24fc6d67d4a66",
+  "lang": "Python",
+  "category": "Retired model defaults",
+  "merged_at": "2026-12-07T21:34:00Z",
+  "fail_to_pass": [
+   "plugins.gptme-ace.tests.test_curator_model::test_generate_operations_uses_configured_model",
+   "plugins.gptme-ace.tests.test_curator_model::test_validate_lesson_match_uses_configured_model"
+  ],
+  "tests_run": [
+   "plugins/gptme-ace/tests/test_curator_model.py"
+  ]
+ },
+ {
+  "repo": "gptme/gptme-contrib",
+  "number": 2832,
+  "base": "defc5a1353c6fbdc6f0db4dbf7b66ce4b2143391",
+  "lang": "Python",
+  "category": "Retired model defaults",
+  "merged_at": "2026-12-07T21:33:55Z",
+  "fail_to_pass": [
+   "packages.gptme-lessons-extras.tests.test_llm_models::test_reflect_and_variants_use_recommended_model",
+   "packages.gptme-lessons-extras.tests.test_llm_models::test_summarize_and_judge_use_cheap_model"
+  ],
+  "tests_run": [
+   "packages/gptme-lessons-extras/tests/test_llm_models.py"
+  ]
+ },
+ {
+  "repo": "i-am-bee/beeai-framework",
+  "number": 2093,
+  "base": "16e70dd17257e28bcd731d03d8aa63094ac439e0",
+  "lang": "TypeScript",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-05T20:31:53Z",
+  "fail_to_pass": [
+   "client.test.ts::OllamaClient normalizes OLLAMA_BASE_URL http://0.0.0.0:11434/ to http://0.0.0.0:11434/api",
+   "client.test.ts::OllamaClient normalizes OLLAMA_BASE_URL http://localhost:11434 to http://localhost:11434/api",
+   "client.test.ts::OllamaClient normalizes OLLAMA_BASE_URL http://localhost:11434/api/ to http://localhost:11434/api",
+   "client.test.ts::OllamaClient normalizes OLLAMA_BASE_URL http://localhost:11434/v1 to http://localhost:11434/api",
+   "client.test.ts::OllamaClient normalizes OLLAMA_BASE_URL http://localhost:11434/v1/ to http://localhost:11434/api",
+   "client.test.ts::OllamaClient normalizes OLLAMA_BASE_URL https://ollama.example.com/my-api to https://ollama.example.com/my-api/api",
+   "client.test.ts::OllamaClient normalizes OLLAMA_BASE_URL https://ollama.example.com/proxy to https://ollama.example.com/proxy/api",
+   "client.test.ts::OllamaClient normalizes OLLAMA_BASE_URL https://ollama.example.com/proxy/v1 to https://ollama.example.com/proxy/api",
+   "client.test.ts::OllamaClient normalizes explicit baseURL and gives it precedence over OLLAMA_BASE_URL",
+   "client.test.ts::OllamaClient passes undefined baseURL when neither settings nor OLLAMA_BASE_URL is set",
+   "client.test.ts::OllamaClient routes OllamaChatModel requests to /api/chat when OLLAMA_BASE_URL omits /api",
+   "client.test.ts::OllamaClient routes OllamaEmbeddingModel requests to /api/embed when OLLAMA_BASE_URL ends in /v1"
+  ],
+  "tests_run": [
+   "typescript/src/adapters/ollama/backend/client.test.ts"
+  ]
+ },
+ {
+  "repo": "i-am-bee/beeai-framework",
+  "number": 2094,
+  "base": "16e70dd17257e28bcd731d03d8aa63094ac439e0",
+  "lang": "TypeScript",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-05T20:32:04Z",
+  "fail_to_pass": [
+   "api.test.ts::OpenAI-compatible server streaming streams the final answer of a RequirementAgent (chat completions)",
+   "api.test.ts::OpenAI-compatible server streaming streams the final answer of a RequirementAgent (responses)"
+  ],
+  "tests_run": [
+   "typescript/src/adapters/openai/serve/api.test.ts"
+  ]
+ },
+ {
+  "repo": "i-am-bee/beeai-framework",
+  "number": 2096,
+  "base": "16e70dd17257e28bcd731d03d8aa63094ac439e0",
+  "lang": "TypeScript",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-05T20:37:59Z",
+  "fail_to_pass": [
+   "client.test.ts::AzureOpenAIClient appends /openai to a resource endpoint set in AZURE_OPENAI_API_BASE",
+   "client.test.ts::AzureOpenAIClient falls back to AZURE_API_BASE for baseURL",
+   "client.test.ts::AzureOpenAIClient reads baseURL from AZURE_OPENAI_API_BASE when AZURE_OPENAI_API_ENDPOINT is unset",
+   "client.test.ts::OpenAIClient reads baseURL from OPENAI_API_BASE when OPENAI_API_ENDPOINT is unset",
+   "client.test.ts::OpenAIClient reads organization from OPENAI_ORGANIZATION"
+  ],
+  "tests_run": [
+   "typescript/src/adapters/azure-openai/backend/client.test.ts",
+   "typescript/src/adapters/openai/backend/client.test.ts"
+  ]
+ },
+ {
+  "repo": "k8sgpt-ai/k8sgpt",
+  "number": 1966,
+  "base": "4d9d6d9429d64db43a25b40da35c9486bd4636a4",
+  "lang": "Go",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-20T10:55:58Z",
+  "fail_to_pass": [
+   "github.com/k8sgpt-ai/k8sgpt/pkg/ai::TestCustomRestClient_GetCompletion_SendsMaxTokens"
+  ],
+  "tests_run": [
+   "pkg/ai/customrest_test.go"
+  ]
+ },
+ {
+  "repo": "labring/aiproxy",
+  "number": 799,
+  "base": "18fc7310366bd0fa79ba401ba9b4674ebf67568b",
+  "lang": "Go",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-05T14:02:47Z",
+  "fail_to_pass": [
+   "github.com/labring/aiproxy/core/relay/adaptor/ali::TestRerankHandlerNilUsage",
+   "github.com/labring/aiproxy/core/relay/adaptor/ali::TestRerankHandlerNilUsage/omitted_usage"
+  ],
+  "tests_run": [
+   "core/relay/adaptor/ali/rerank_test.go"
+  ]
+ },
+ {
+  "repo": "labring/aiproxy",
+  "number": 854,
+  "base": "de7d68640a6cf0a8e619218be34b79b2d6d4d66a",
+  "lang": "Go",
+  "category": "Parsing and validation",
+  "merged_at": "2026-12-08T16:42:57Z",
+  "fail_to_pass": [
+   "github.com/labring/aiproxy/core/relay/adaptor/anthropic::TestOpenAIConvertRequestKeepsLargeIntegersInToolArguments",
+   "github.com/labring/aiproxy/core/relay/adaptor/openai::TestToolCallArgumentsKeepLargeIntegers",
+   "github.com/labring/aiproxy/core/relay/adaptor/openai::TestToolCallArgumentsKeepLargeIntegers/chat_to_claude",
+   "github.com/labring/aiproxy/core/relay/adaptor/openai::TestToolCallArgumentsKeepLargeIntegers/chat_to_gemini",
+   "github.com/labring/aiproxy/core/relay/adaptor/openai::TestToolCallArgumentsKeepLargeIntegers/responses_to_claude",
+   "github.com/labring/aiproxy/core/relay/adaptor/openai::TestToolCallArgumentsKeepLargeIntegers/responses_to_gemini"
+  ],
+  "tests_run": [
+   "core/relay/adaptor/anthropic/tool_args_precision_test.go",
+   "core/relay/adaptor/openai/tool_args_precision_test.go"
+  ]
+ },
+ {
+  "repo": "labring/aiproxy",
+  "number": 880,
+  "base": "0aa375066778d8a467a95aa606accf9c3a8c5a65",
+  "lang": "Go",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-13T09:04:20Z",
+  "fail_to_pass": [
+   "github.com/labring/aiproxy/core/relay/adaptor/openai::TestClaudeStreamHandlerRepeatedToolCallIndex",
+   "github.com/labring/aiproxy/core/relay/adaptor/openai::TestConvertOpenAIStreamToGeminiRepeatedToolCallIndex"
+  ],
+  "tests_run": [
+   "core/relay/adaptor/openai/stream_repeated_tool_index_test.go"
+  ]
+ },
+ {
+  "repo": "lmnr-ai/lmnr-python",
+  "number": 471,
+  "base": "f953ae7f86433b71595b82a77ad6a99b66df557f",
+  "lang": "Python",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-09T21:28:41Z",
+  "fail_to_pass": [
+   "tests.test_instrumentations.test_openai_agents.test_messages::test_usage_details_use_semconv_keys"
+  ],
+  "tests_run": [
+   "tests/test_instrumentations/test_openai_agents/test_messages.py"
+  ]
+ },
+ {
+  "repo": "maximhq/bifrost",
+  "number": 9275,
+  "base": "e18e209e74405bb39dc01be6e460fa1256bf1f88",
+  "lang": "Go",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-06T05:29:21Z",
+  "fail_to_pass": [
+   "github.com/maximhq/bifrost/core/providers/gemini::TestToGeminiChatCompletionRequest_ForwardsSeed",
+   "github.com/maximhq/bifrost/core/providers/gemini::TestToGeminiChatCompletionRequest_ForwardsZeroSeed",
+   "github.com/maximhq/bifrost/core/providers/gemini::TestToGeminiChatCompletionRequest_RejectsSeedOutsideInt32",
+   "github.com/maximhq/bifrost/core/providers/gemini::TestToGeminiResponsesRequest_RejectsSeedOutsideInt32"
+  ],
+  "tests_run": [
+   "core/providers/gemini/chat_test.go"
+  ]
+ },
+ {
+  "repo": "maximhq/bifrost",
+  "number": 9376,
+  "base": "d891067d6ec785b0c26338c3edaf2a87203d1695",
+  "lang": "Go",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-18T08:59:51Z",
+  "fail_to_pass": [
+   "github.com/maximhq/bifrost/core/providers/bedrock::TestBedrockDocumentToFileBlock_TextWithoutFormatIsPlainText",
+   "github.com/maximhq/bifrost/core/providers/bedrock::TestInvokeDocumentCitations",
+   "github.com/maximhq/bifrost/core/providers/bedrock::TestInvokeDocumentCitations/disabled",
+   "github.com/maximhq/bifrost/core/providers/bedrock::TestInvokeDocumentCitations/enabled",
+   "github.com/maximhq/bifrost/core/providers/bedrock::TestInvokeDocument_ConverseNames",
+   "github.com/maximhq/bifrost/core/providers/bedrock::TestInvokeDocument_ConverseNames/Q3_report.pdf!",
+   "github.com/maximhq/bifrost/core/providers/bedrock::TestInvokeDocument_ConverseNames/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "github.com/maximhq/bifrost/core/providers/bedrock::TestToolResultDocumentAnthropicToBedrockRoundTrip",
+   "github.com/maximhq/bifrost/core/providers/bedrock::TestToolResultDocumentInlinePreserved"
+  ],
+  "tests_run": [
+   "core/providers/bedrock/document_names_test.go",
+   "core/providers/bedrock/invoke_test.go",
+   "core/providers/bedrock/toolresultdocument_test.go"
+  ]
+ },
+ {
+  "repo": "microsoft/conductor",
+  "number": 701,
+  "base": "a8669e67664294ea923c60f1d33f2c7ef6491f03",
+  "lang": "Python",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-07T14:20:36Z",
+  "fail_to_pass": [
+   "tests.test_providers.test_pydantic_ai_interrupt.TestNormalCompletion::test_iter_emits_awaiting_model_before_each_request",
+   "tests.test_providers.test_pydantic_ai_provider.TestExecuteInterrupt::test_execute_with_interrupt_reports_partial_cache_usage"
+  ],
+  "tests_run": [
+   "tests/test_providers/test_pydantic_ai_interrupt.py",
+   "tests/test_providers/test_pydantic_ai_provider.py"
+  ]
+ },
+ {
+  "repo": "microsoft/conductor",
+  "number": 712,
+  "base": "c076cf5abdba249873ca9d282df992b501345d2f",
+  "lang": "Python",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-08T13:05:48Z",
+  "fail_to_pass": [
+   "tests.test_engine.test_pricing::test_dashed_opus_4_x_ids_do_not_inherit_claude_opus_4_rates[6]",
+   "tests.test_engine.test_pricing::test_dashed_opus_4_x_ids_do_not_inherit_claude_opus_4_rates[7]",
+   "tests.test_engine.test_pricing::test_dashed_opus_4_x_ids_do_not_inherit_claude_opus_4_rates[8]"
+  ],
+  "tests_run": [
+   "tests/test_engine/test_pricing.py"
+  ]
+ },
+ {
+  "repo": "microsoft/conductor",
+  "number": 736,
+  "base": "0564ccdb9506889b98a3b1e97d16d8e9c82d6d00",
+  "lang": "Python",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-14T20:20:58Z",
+  "fail_to_pass": [
+   "tests.test_engine.test_pricing.TestFuzzyMatchWarnings::test_nano_and_pro_tiers_not_priced_as_base_model[gpt-5.4-nano-2026-03-17-rates1]",
+   "tests.test_engine.test_pricing.TestFuzzyMatchWarnings::test_nano_and_pro_tiers_not_priced_as_base_model[gpt-5.4-nano-rates0]",
+   "tests.test_engine.test_pricing.TestFuzzyMatchWarnings::test_nano_and_pro_tiers_not_priced_as_base_model[gpt-5.4-pro-2026-03-05-rates3]",
+   "tests.test_engine.test_pricing.TestFuzzyMatchWarnings::test_nano_and_pro_tiers_not_priced_as_base_model[gpt-5.4-pro-rates2]",
+   "tests.test_engine.test_pricing.TestFuzzyMatchWarnings::test_nano_and_pro_tiers_not_priced_as_base_model[gpt-5.5-pro-2026-04-23-rates5]",
+   "tests.test_engine.test_pricing.TestFuzzyMatchWarnings::test_nano_and_pro_tiers_not_priced_as_base_model[gpt-5.5-pro-rates4]"
+  ],
+  "tests_run": [
+   "tests/test_engine/test_pricing.py"
+  ]
+ },
+ {
+  "repo": "modelscope/evalscope",
+  "number": 2319,
+  "base": "96635395ea9378739ae60cf272604c258b1696a2",
+  "lang": "Python",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-08T10:06:21Z",
+  "fail_to_pass": [
+   "tests.perf.test_openai_query_template::test_openai_query_template_applies_to_every_turn",
+   "tests.perf.test_openai_query_template::test_openai_query_template_multimodal_dataset_content[Question: %p\\nAnswer:]",
+   "tests.perf.test_openai_query_template::test_openai_query_template_multimodal_dataset_content[content1]",
+   "tests.perf.test_openai_query_template::test_openai_query_template_multimodal_template_content",
+   "tests.perf.test_openai_query_template::test_openai_query_template_preserves_chat_prompt[Question: %p\\nAnswer:-False]",
+   "tests.perf.test_openai_query_template::test_openai_query_template_preserves_chat_prompt[Question: %p\\nAnswer:-True]",
+   "tests.perf.test_openai_query_template::test_openai_query_template_substitutes_model_and_other_fields",
+   "tests.perf.test_openai_query_template::test_openai_query_template_without_messages_fills_prompt_field"
+  ],
+  "tests_run": [
+   "tests/perf/test_openai_query_template.py"
+  ]
+ },
+ {
+  "repo": "mozilla-ai/any-llm",
+  "number": 1680,
+  "base": "d93a4068f5bfe0cd1686f8d35356bb4bab5c4541",
+  "lang": "Python",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-08T21:28:27Z",
+  "fail_to_pass": [
+   "tests.unit.providers.test_cerebras_provider::test_convert_chunk_without_choices_attribute_keeps_choices_empty",
+   "tests.unit.providers.test_cerebras_provider::test_convert_chunk_without_choices_keeps_choices_empty",
+   "tests.unit.providers.test_cerebras_provider::test_stream_of_choiceless_chunks_ends_normally",
+   "tests.unit.providers.test_incomplete_native_streams::test_stream_raises_when_it_ends_before_finish_reason[cerebras]",
+   "tests.unit.providers.test_incomplete_native_streams::test_stream_raises_when_it_ends_before_finish_reason[groq]",
+   "tests.unit.providers.test_incomplete_native_streams::test_stream_raises_when_it_ends_before_finish_reason[mistral]"
+  ],
+  "tests_run": [
+   "tests/unit/providers/test_cerebras_provider.py",
+   "tests/unit/providers/test_incomplete_native_streams.py",
+   "tests/unit/providers/test_mistral_provider.py"
+  ]
+ },
+ {
+  "repo": "mozilla-ai/any-llm",
+  "number": 1684,
+  "base": "0f87818c941e4f266955e10fb7b57de72c16170e",
+  "lang": "Python",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-08T20:59:24Z",
+  "fail_to_pass": [
+   "tests.unit.test_messages_compat::test_user_blocks_search_result_in_user_content_rendered_as_text"
+  ],
+  "tests_run": [
+   "tests/unit/test_messages_compat.py"
+  ]
+ },
+ {
+  "repo": "mozilla-ai/any-llm",
+  "number": 1693,
+  "base": "1c5b500286010ef3fd22f114cb38f5f2d2b69b80",
+  "lang": "Python",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-08T18:43:25Z",
+  "fail_to_pass": [
+   "tests.unit.providers.test_sagemaker_provider::test_chunk_conversion_ignores_payloads_that_are_not_json_objects[[1, 2]]",
+   "tests.unit.providers.test_sagemaker_provider::test_stream_consumes_every_object_at_any_payload_boundary[ ]",
+   "tests.unit.providers.test_sagemaker_provider::test_stream_consumes_every_object_at_any_payload_boundary[\\n]",
+   "tests.unit.providers.test_sagemaker_provider::test_stream_consumes_every_object_at_any_payload_boundary[]",
+   "tests.unit.providers.test_sagemaker_provider::test_stream_limit_applies_to_each_object_in_a_payload_part",
+   "tests.unit.providers.test_sagemaker_provider::test_stream_parses_json_lines[parts0]",
+   "tests.unit.providers.test_sagemaker_provider::test_stream_parses_json_lines[parts1]",
+   "tests.unit.providers.test_sagemaker_provider::test_stream_parses_server_sent_events_split_across_payload_parts",
+   "tests.unit.providers.test_sagemaker_provider::test_stream_parses_server_sent_events_without_a_space_after_data",
+   "tests.unit.providers.test_sagemaker_provider::test_stream_rejects_oversized_messages[False]",
+   "tests.unit.providers.test_sagemaker_provider::test_stream_rejects_oversized_messages[True]",
+   "tests.unit.providers.test_sagemaker_provider::test_stream_request_body_asks_the_container_to_stream",
+   "tests.unit.providers.test_sagemaker_provider::test_stream_resumes_after_malformed_lines_and_ignores_incomplete_eof",
+   "tests.unit.providers.test_sagemaker_provider::test_stream_skips_a_record_that_is_not_valid_utf8"
+  ],
+  "tests_run": [
+   "tests/unit/providers/test_sagemaker_provider.py"
+  ]
+ },
+ {
+  "repo": "mozilla-ai/otari-sdk-rust",
+  "number": 70,
+  "base": "5b1905afb796173f6bbed2de9ffcef087059a24c",
+  "lang": "Rust",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-11T19:11:43Z",
+  "fail_to_pass": [
+   "tests/test_gateway.rs::streaming_clean_close_before_done_is_truncation_error"
+  ],
+  "tests_run": [
+   "tests/test_gateway.rs"
+  ]
+ },
+ {
+  "repo": "mozilla-ai/otari-sdk-ts",
+  "number": 60,
+  "base": "2203957daf1345dd36ff23ff764987d465763d2d",
+  "lang": "TypeScript",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-11T19:11:54Z",
+  "fail_to_pass": [
+   "client.test.ts::OtariClient chat streaming throws when the stream ends before [DONE] without a finish_reason"
+  ],
+  "tests_run": [
+   "tests/unit/client.test.ts"
+  ]
+ },
+ {
+  "repo": "nextlevelbuilder/goclaw",
+  "number": 1754,
+  "base": "00600736de0f048bcaec937760823401bc6acff2",
+  "lang": "Go",
+  "category": "Retired model defaults",
+  "merged_at": "2026-12-11T07:08:42Z",
+  "fail_to_pass": [
+   "github.com/nextlevelbuilder/goclaw/internal/providers::TestExtractFromMessages_KeepsAllSystemMessages"
+  ],
+  "tests_run": [
+   "internal/providers/claude_cli_system_messages_test.go"
+  ]
+ },
+ {
+  "repo": "nextlevelbuilder/goclaw",
+  "number": 1771,
+  "base": "089d483a841f2236eb22181f9ffd4d1004e88dd0",
+  "lang": "Go",
+  "category": "Parsing and validation",
+  "merged_at": "2026-12-13T16:08:47Z",
+  "fail_to_pass": [
+   "github.com/nextlevelbuilder/goclaw/internal/providers::TestCleanToolSchemas_OpenMapSkipsStrict",
+   "github.com/nextlevelbuilder/goclaw/internal/providers::TestCleanToolSchemas_OpenMapSkipsStrict/any_map_property",
+   "github.com/nextlevelbuilder/goclaw/internal/providers::TestCleanToolSchemas_OpenMapSkipsStrict/map_behind_ref",
+   "github.com/nextlevelbuilder/goclaw/internal/providers::TestCleanToolSchemas_OpenMapSkipsStrict/map_in_array_items",
+   "github.com/nextlevelbuilder/goclaw/internal/providers::TestCleanToolSchemas_OpenMapSkipsStrict/open_root_object",
+   "github.com/nextlevelbuilder/goclaw/internal/providers::TestCleanToolSchemas_OpenMapSkipsStrict/typed_map_property"
+  ],
+  "tests_run": [
+   "internal/providers/schema_strict_open_map_test.go"
+  ]
+ },
+ {
+  "repo": "nextlevelbuilder/goclaw",
+  "number": 1793,
+  "base": "66ce1df225e3f049dd649603dc7cffe8f208c8e9",
+  "lang": "Go",
+  "category": "Streaming and tool calls",
+  "merged_at": "2026-12-18T19:14:12Z",
+  "fail_to_pass": [
+   "github.com/nextlevelbuilder/goclaw/internal/providers::TestOllamaChatStream_CutBeforeDoneChunk"
+  ],
+  "tests_run": [
+   "internal/providers/ollama_test.go"
+  ]
+ },
+ {
+  "repo": "oomol-lab/open-connector",
+  "number": 1094,
+  "base": "f7a2eb3eb691d8be87ca50d34407946ce394f058",
+  "lang": "TypeScript",
+  "category": "Errors, retries and limits",
+  "merged_at": "2026-12-14T01:26:24Z",
+  "fail_to_pass": [
+   "executors.test.ts::DeepSeek inference timeout create_anthropic_message waits for a response that takes longer than 30 seconds",
+   "executors.test.ts::DeepSeek inference timeout create_chat_completion waits for a response that takes longer than 30 seconds"
+  ],
+  "tests_run": [
+   "src/providers/deepseek/executors.test.ts"
+  ]
+ },
+ {
+  "repo": "oomol-lab/open-connector",
+  "number": 1145,
+  "base": "286a24693309ab9b97b6f53480ad3ac3f496d473",
+  "lang": "TypeScript",
+  "category": "Errors, retries and limits",
+  "merged_at": "2026-12-19T03:52:30Z",
+  "fail_to_pass": [
+   "executors.test.ts::mistral_ai provider executors extracts structured JSON error messages and falls back on empty bodies",
+   "executors.test.ts::mistral_ai provider executors preserves non-JSON error response bodies in apiKey credential validator",
+   "executors.test.ts::mistral_ai provider executors preserves non-JSON error response bodies instead of failing on a consumed stream"
+  ],
+  "tests_run": [
+   "src/providers/mistral_ai/executors.test.ts"
+  ]
+ },
+ {
+  "repo": "oomol-lab/open-connector",
+  "number": 1169,
+  "base": "856445e9843518699e2ab7b2ae239fb8916d1833",
+  "lang": "TypeScript",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-21T01:49:42Z",
+  "fail_to_pass": [
+   "executors.test.ts::anthropic executors fetch error handling maps aborted fetch requests to 504 provider_error",
+   "executors.test.ts::anthropic executors fetch error handling maps timeouts reading an HTTP 200 body to 504",
+   "executors.test.ts::anthropic executors fetch error handling maps timeouts reading an HTTP 429 body to 504",
+   "executors.test.ts::anthropic executors fetch error handling wraps fetch failures in ProviderRequestError during credential validation",
+   "executors.test.ts::cohere executors fetch error handling maps aborted fetch requests in coherePost to 504 provider_error",
+   "executors.test.ts::cohere executors fetch error handling maps timeouts reading an HTTP 200 body to 504",
+   "executors.test.ts::cohere executors fetch error handling maps timeouts reading an HTTP 429 body to 504",
+   "executors.test.ts::cohere executors fetch error handling wraps fetch failures in cohereGet during credential validation"
+  ],
+  "tests_run": [
+   "src/providers/anthropic/executors.test.ts",
+   "src/providers/cohere/executors.test.ts"
+  ]
+ },
+ {
+  "repo": "opengeos/geoai",
+  "number": 1058,
+  "base": "f3e65be22c24977ee415ffbfdb89d4e4737866b5",
+  "lang": "Python",
+  "category": "RAG and vector stores",
+  "merged_at": "2026-12-02T19:39:16Z",
+  "fail_to_pass": [
+   "tests.test_embeddings_aef::test_interrupted_geotiff_can_be_retried[close]",
+   "tests.test_embeddings_aef::test_interrupted_geotiff_can_be_retried[write]"
+  ],
+  "tests_run": [
+   "tests/test_embeddings_aef.py"
+  ]
+ },
+ {
+  "repo": "paperclipai/paperclip",
+  "number": 24212,
+  "base": "ca66d50ecf8254a02af89529904f2db316bbb6c6",
+  "lang": "TypeScript",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-11T04:11:22Z",
+  "fail_to_pass": [
+   "anthropic-pricing.test.ts::complete Anthropic receipt pricing prices a dated snapshot id with the rate card of its model"
+  ],
+  "tests_run": [
+   "server/src/services/anthropic-pricing.test.ts"
+  ]
+ },
+ {
+  "repo": "pipeshub-ai/pipeshub-ai",
+  "number": 5437,
+  "base": "888c2ba57c016e26125005fcb1587b2f6fdf109c",
+  "lang": "Python",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-05T23:11:59Z",
+  "fail_to_pass": [
+   "tests.unit.agents.agent_loop.transports.test_anthropic_context_window_stop::test_context_window_exceeded_is_reported_as_truncated"
+  ],
+  "tests_run": [
+   "backend/python/tests/unit/agents/agent_loop/transports/test_anthropic_context_window_stop.py"
+  ]
+ },
+ {
+  "repo": "presenton/presenton",
+  "number": 1037,
+  "base": "3794a5c7467a285d5f497849c7391bec663fc869",
+  "lang": "Python",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-09T06:22:29Z",
+  "fail_to_pass": [
+   "tests.unit.test_llm_config_web_search::test_ollama_base_url_is_normalized"
+  ],
+  "tests_run": [
+   "servers/fastapi/tests/unit/test_llm_config_web_search.py"
+  ]
+ },
+ {
+  "repo": "promptfoo/promptfoo",
+  "number": 12641,
+  "base": "1fcb4fb63dab4a8fdfd0591dcf66eeac82988235",
+  "lang": "TypeScript",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-10T05:39:53Z",
+  "fail_to_pass": [
+   "mistral.test.ts::Mistral chat returns every paid choice after increasing n on the same prompt"
+  ],
+  "tests_run": [
+   "test/providers/mistral.test.ts"
+  ]
+ },
+ {
+  "repo": "raycast/extensions",
+  "number": 34939,
+  "base": "49dc935c5bbdbf41ee981b5fafdf6edcfb763715",
+  "lang": "TypeScript",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-15T05:15:39Z",
+  "fail_to_pass": [
+   "test::creating a model without a temperature field saves and uses 1",
+   "test::editing a model without a temperature field saves and keeps 0.4"
+  ],
+  "tests_run": [
+   "extensions/chatgpt/tests/model-form-temperature.test.cjs"
+  ]
+ },
+ {
+  "repo": "redis/redis-vl-python",
+  "number": 873,
+  "base": "8dc90857679c12ed4111086c86e56ba689740610",
+  "lang": "Python",
+  "category": "RAG and vector stores",
+  "merged_at": "2026-12-02T10:55:22Z",
+  "fail_to_pass": [
+   "tests.unit.test_hf_cross_encoder_reranker::test_dict_docs_without_content_raise[mixed]",
+   "tests.unit.test_hf_cross_encoder_reranker::test_dict_docs_without_content_raise[no-content]"
+  ],
+  "tests_run": [
+   "tests/unit/test_hf_cross_encoder_reranker.py"
+  ]
+ },
+ {
+  "repo": "securego/gosec",
+  "number": 1890,
+  "base": "87d3941c7c6185759d8a693b57c32b229d0be44f",
+  "lang": "Go",
+  "category": "Retired model defaults",
+  "merged_at": "2026-12-18T09:55:23Z",
+  "fail_to_pass": [
+   "github.com/securego/gosec/v2/autofix::TestParseOpenAIModel_AllModels",
+   "github.com/securego/gosec/v2/autofix::TestParseOpenAIModel_AllModels/openai_alias_resolves_to_default"
+  ],
+  "tests_run": [
+   "autofix/openai_test.go"
+  ]
+ },
+ {
+  "repo": "strands-agents/harness-sdk",
+  "number": 5812,
+  "base": "d24b390a64faf3377e63d989350faea2196dd892",
+  "lang": "Python",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-09T20:28:32Z",
+  "fail_to_pass": [
+   "tests.strands.models.test_ollama::test_format_chunk_metadata_missing_counts[all-missing]",
+   "tests.strands.models.test_ollama::test_format_chunk_metadata_missing_counts[duration-missing]",
+   "tests.strands.models.test_ollama::test_format_chunk_metadata_missing_counts[eval-count-missing]",
+   "tests.strands.models.test_ollama::test_format_chunk_metadata_missing_counts[prompt-count-missing]"
+  ],
+  "tests_run": [
+   "strands-py/tests/strands/models/test_ollama.py"
+  ]
+ },
+ {
+  "repo": "superlinked/sie",
+  "number": 1109,
+  "base": "1c479e5d063e91dc8773f29ec553188b57984ba1",
+  "lang": "TypeScript",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-13T12:38:12Z",
+  "fail_to_pass": [
+   "client.test.ts::SIEClient.score() - reranking uses the score body for request token counts only without meter headers (0)"
+  ],
+  "tests_run": [
+   "packages/sie_ts_sdk/tests/client.test.ts"
+  ]
+ },
+ {
+  "repo": "temporalio/ai-cookbook",
+  "number": 289,
+  "base": "5d5d07e41ac5d9941d7ddd81e388b7098a82631a",
+  "lang": "Python",
+  "category": "Errors, retries and limits",
+  "merged_at": "2026-12-11T18:08:35Z",
+  "fail_to_pass": [
+   "tests.test_openai_responses::test_create_closes_client[rate-limit]",
+   "tests.test_openai_responses::test_create_closes_client[success]"
+  ],
+  "tests_run": [
+   "foundations/http_retry_enhancement_python/tests/test_openai_responses.py"
+  ]
+ },
+ {
+  "repo": "topoteretes/cognee",
+  "number": 7008,
+  "base": "eee077c56bc8c4a257bcb61db2b6c76f7ab9cc6e",
+  "lang": "Python",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-02T07:54:48Z",
+  "fail_to_pass": [
+   "cognee.tests.unit.infrastructure.llm.test_anthropic_endpoint::test_llm_endpoint_is_used_as_anthropic_base_url"
+  ],
+  "tests_run": [
+   "cognee/tests/unit/infrastructure/llm/test_anthropic_endpoint.py"
+  ]
+ },
+ {
+  "repo": "traceloop/openllmetry",
+  "number": 4632,
+  "base": "5710707679a24adfc0de30250a12b170de879ed0",
+  "lang": "Python",
+  "category": "Provider API compatibility",
+  "merged_at": "2026-12-13T11:24:25Z",
+  "fail_to_pass": [
+   "tests.traces.test_responses::test_responses_input_tool_call_id_matches_tool_call_response",
+   "tests.traces.test_responses::test_responses_tool_calls"
+  ],
+  "tests_run": [
+   "packages/opentelemetry-instrumentation-openai/tests/traces/test_responses.py"
+  ]
+ },
+ {
+  "repo": "tracewayapp/traceway",
+  "number": 545,
+  "base": "a1b79122fbc0234f2a354f3514677007a4aaef91",
+  "lang": "Go",
+  "category": "Token usage and cost",
+  "merged_at": "2026-12-10T22:54:13Z",
+  "fail_to_pass": [
+   "github.com/tracewayapp/traceway/backend/v2/app/controllers/otelcontrollers::TestBuildAiTraceAlternateUsageTokenNames"
+  ],
+  "tests_run": [
+   "backend/app/controllers/otelcontrollers/trace_converter_test.go"
+  ]
+ },
+ {
+  "repo": "truffle-ai/dexto",
+  "number": 1408,
+  "base": "dc545c02d38ef79c6a1c40e157b6541f91a19f2a",
+  "lang": "TypeScript",
+  "category": "Retired model defaults",
+  "merged_at": "2026-12-08T14:21:09Z",
+  "fail_to_pass": [
+   "api-key-verification.test.ts::verifyApiKey for Anthropic verifies the key with a one-token Haiku 4.5 request"
+  ],
+  "tests_run": [
+   "packages/cli/src/cli/utils/api-key-verification.test.ts"
+  ]
+ }
+]

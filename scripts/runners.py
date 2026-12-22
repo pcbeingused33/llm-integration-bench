@@ -338,7 +338,7 @@ PLUGINS = ["pytest", "pytest-asyncio", "pytest-xdist", "pytest-cov", "pytest-rer
            "pytest-mock", "pytest-timeout"]
 
 
-REQUIREMENTS = ["requirements*.txt", "requirements/*.txt", "src/requirements*.txt"]
+REQUIREMENTS = ["*requirements*.txt", "requirements/*.txt", "src/requirements*.txt"]
 
 
 def uv_for(dest, pkg, cache):
@@ -439,7 +439,8 @@ def setup_python(dest, tests, cache, package=None, asof=None):
     constraints, extras = poetry_lock(pkg_abs, dest)
     if constraints:
         env["UV_CONSTRAINT"] = constraints
-    elif os.path.exists(os.path.join(pkg_abs, "pyproject.toml")):
+    elif re.search(r"^\[project\]", read(os.path.join(pkg_abs, "pyproject.toml")), re.M):
+        # (without that table `uv sync` succeeds and installs nothing: setup.py declares the package)
         full = ["--all-extras", "--all-groups"]
         for extra in (full + ["--python", version], full, ["--all-groups"], [],
                       ["--all-groups", "--no-install-project"]):
@@ -462,7 +463,7 @@ def setup_python(dest, tests, cache, package=None, asof=None):
                     synced = True
                     break
     # requirements files: all of them when they are the only declaration, the dev/test ones otherwise
-    reqs = sorted(p for g in REQUIREMENTS for p in glob.glob(os.path.join(glob.escape(os.path.join(dest, req_dir or "")), g)))
+    reqs = sorted(p for g in REQUIREMENTS + ["tests/*requirements*.txt"] for p in glob.glob(os.path.join(glob.escape(os.path.join(dest, req_dir or "")), g)))
     if synced and nearest(dest, pkg, ["uv.lock", "poetry.lock"]) is not None:
         reqs = [r for r in reqs if re.search(r"dev|test", os.path.basename(r))]
     _, origin = run(["git", "remote", "get-url", "origin"], cwd=dest)
@@ -505,6 +506,9 @@ def run_pytest(r, dest):
         rc, out = run(argv, cwd=os.path.join(dest, r.cwd), timeout=TEST_T, env=r.env)
         if rc == 124:
             return rc, None, out
+        if "INTERNALERROR" in out and "asyncio" in out and "no:asyncio" not in argv:
+            argv[3:3] = ["-p", "no:asyncio"]  # our plugin, in a project that turns its warnings into errors
+            continue
         if "unrecognized arguments" in out and "-o" not in argv:
             argv[3:3] = ["-o", "addopts="]
             continue
@@ -627,6 +631,8 @@ def setup_node(dest, tests, cache):
             return False, f"unsupported test runner; scripts.test = {script!r}", None
         else:
             pkgdir = os.path.dirname(pkgdir)
+    # a hoisted runner still has to find what only the package installed
+    env["NODE_PATH"] = os.path.join(dest, pkgdir, "node_modules")
     rel = [os.path.relpath(t, pkgdir or ".") for t in tests]
     res = os.path.join(dest, ".bench-result")
     jest = ["npx", "-y", cra.group(1), "test", "--watchAll=false"] if kind == "jest" and cra else ["npx", "-y", "jest"]
