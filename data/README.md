@@ -19,4 +19,7 @@ its rules (`dev.json`) and 60 held out and scored once (`test.json`).
 | `tests_at_base`, `tests_with_fix` | How many tests ran, failed and were skipped |
 | `all_pass_with_fix` | Whether every test that ran passes with the fix. When false, others fail before and after |
 
+A string shaped like a credential is replaced by `<withheld: looks like a credential>`, even when it is
+only a long test name.
+
 `results/pool.jsonl` has the outcome of every fix attempted, including the ones that are not instances and why.

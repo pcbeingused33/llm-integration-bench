@@ -173,6 +173,18 @@ class MergeResults(unittest.TestCase):
         self.assertNotIn("extra", got[0])
         self.assertEqual(got[0]["detail"], "<instance>/a.go: no such file")
 
+    def test_strings_shaped_like_credentials_are_withheld(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import merge_results
+        row = dict(repo="o/r", number=1, lang="Go", title="fix(cohere): x", url="u")
+        name, sha = "Test" + "Ab" * 18, "ab" * 20
+        rec = dict(outcome="REPRODUCED", base=sha, fail_to_pass=["pkg::" + name, "pkg::TestShort"], detail="key sk-" + "a" * 30)
+        got = merge_results.clean(rec, row)
+        self.assertEqual(got["base"], sha)
+        self.assertEqual(got["fail_to_pass"], ["pkg::" + merge_results.WITHHELD, "pkg::TestShort"])
+        self.assertNotIn("sk-", got["detail"])
+        self.assertIn(name, merge_results.clean(rec, dict(row, title="other"))["fail_to_pass"][0])
+
 
 if __name__ == "__main__":
     unittest.main()

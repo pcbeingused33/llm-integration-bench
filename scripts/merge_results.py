@@ -22,6 +22,23 @@ PATHS = [(re.compile(r"/[^\s\"']*?/w\d+/[^/\s\"']+-\d+"), "<instance>"),
          (re.compile(r"/[^\s\"']*?/_cache/"), "<cache>/"),
          (re.compile(r"/(?:home|Users)/[^/\s\"']+"), "/home/<user>")]
 
+# Output of third-party tests can carry strings shaped like credentials. They are withheld whole,
+# real or not. Cohere keys have no prefix, only a length, so in a record that mentions Cohere any
+# 40-letter word counts, which has caught the name of a test.
+WITHHELD = "<withheld: looks like a credential>"
+KEY = re.compile(r"\b(?:sk-[\w-]{20,}|gh[pousr]_\w{30,}|github_pat_\w{30,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|"
+                 r"xox[abprs]-[\w-]{10,}|hf_[A-Za-z]{30,}|gsk_\w{30,}|glpat-[\w-]{20,}|npm_\w{36})")
+WORD40 = re.compile(r"(?<![A-Za-z0-9])(?![0-9a-f]{40}(?![A-Za-z0-9]))[A-Za-z0-9]{40}(?![A-Za-z0-9])")
+
+
+def withhold(v, cohere):
+    if isinstance(v, str):
+        v = KEY.sub(WITHHELD, v)
+        return WORD40.sub(WITHHELD, v) if cohere else v
+    if isinstance(v, list):
+        return [withhold(x, cohere) for x in v]
+    return v
+
 
 def text(v, limit):
     v = str(v or "")
@@ -44,7 +61,8 @@ def clean(r, row):
     for k, n in (("tests_run", 12), ("fail_to_pass", 50)):
         if isinstance(r.get(k), list):
             out[k] = [text(t, 300) for t in r[k][:n]]
-    return out
+    cohere = "cohere" in json.dumps(out).lower()
+    return {k: withhold(v, cohere) for k, v in out.items()}
 
 
 def main():

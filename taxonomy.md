@@ -21,16 +21,16 @@ One labeller (me), so the labels carry my judgement and the borderline cases (a 
 
 | Category | Fixes | Repos | Languages | Providers named in the title | Reproduced, of those attempted | Lint rules |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Provider API compatibility** | 573 | 135 | Python 191, Go 187, TypeScript 77 | Anthropic 156, OpenAI 129, Google 114 | 28 of 34 | LDL001, LDL002, LDL005, LDL008, LDL009, LDL012 |
-| **Streaming and tool calls** | 339 | 103 | Go 123, Python 90, TypeScript 47 | OpenAI 89, Anthropic 55, Google 34 | 17 of 17 | LDL010, LDL011 |
-| **Token usage and cost** | 220 | 100 | Python 83, Go 53, TypeScript 34 | Google 49, Anthropic 44, OpenAI 39 | 5 of 9 | LDL013, LDL015, LDL016 |
-| **Retired model defaults** | 196 | 116 | Python 100, TypeScript 37, Go 33 | Anthropic 78, Google 59, OpenAI 44 | 3 of 4 | LDL007 |
-| **RAG and vector stores** | 130 | 44 | Python 60, C# 25, Go 17 | Cohere 10, OpenAI 10, Google 8 | 4 of 5 | - |
-| **Errors, retries and limits** | 68 | 43 | Python 26, Go 18, TypeScript 13 | Anthropic 11, OpenAI 10, Google 7 | 2 of 3 | LDL014, LDL017, LDL018 |
-| **Parsing and validation** | 38 | 29 | Python 18, Go 11, C# 3 | OpenAI 4, Ollama / local 2, Anthropic 1 | not attempted | LDL003 |
-| **Concurrency and async** | 19 | 15 | Python 10, TypeScript 5, Rust 1 | OpenAI 2, Google 1 | not attempted | - |
-| **Observability and tracing** | 14 | 10 | Python 10, Go 2, Rust 1 | OpenAI 2, Anthropic 2, Google 1 | not attempted | - |
-| **Security** | 13 | 10 | Go 6, Python 4, Rust 1 | OpenAI 2, Anthropic 2, Google 2 | 1 of 1 | - |
+| **Provider API compatibility** | 573 | 135 | Python 191, Go 187, TypeScript 77 | Anthropic 156, OpenAI 129, Google 114 | 387 of 469 | LDL001, LDL002, LDL005, LDL008, LDL009, LDL012 |
+| **Streaming and tool calls** | 339 | 103 | Go 123, Python 90, TypeScript 47 | OpenAI 89, Anthropic 55, Google 34 | 240 of 300 | LDL010, LDL011 |
+| **Token usage and cost** | 220 | 100 | Python 83, Go 53, TypeScript 34 | Google 49, Anthropic 44, OpenAI 39 | 122 of 164 | LDL013, LDL015, LDL016 |
+| **Retired model defaults** | 196 | 116 | Python 100, TypeScript 37, Go 33 | Anthropic 78, Google 59, OpenAI 44 | 85 of 119 | LDL007 |
+| **RAG and vector stores** | 130 | 44 | Python 60, C# 25, Go 17 | Cohere 10, OpenAI 10, Google 8 | 75 of 110 | - |
+| **Errors, retries and limits** | 68 | 43 | Python 26, Go 18, TypeScript 13 | Anthropic 11, OpenAI 10, Google 7 | 50 of 60 | LDL014, LDL017, LDL018 |
+| **Parsing and validation** | 38 | 29 | Python 18, Go 11, C# 3 | OpenAI 4, Ollama / local 2, Anthropic 1 | 26 of 32 | LDL003 |
+| **Concurrency and async** | 19 | 15 | Python 10, TypeScript 5, Rust 1 | OpenAI 2, Google 1 | 11 of 15 | - |
+| **Observability and tracing** | 14 | 10 | Python 10, Go 2, Rust 1 | OpenAI 2, Anthropic 2, Google 1 | 10 of 12 | - |
+| **Security** | 13 | 10 | Go 6, Python 4, Rust 1 | OpenAI 2, Anthropic 2, Google 2 | 5 of 8 | - |
 
 1610 of 4,263 fixes (38%) land in the categories above. 2600 (61%) are **Not provider-facing**: they fix ordinary software in repositories that happen to call or wrap an LLM, in 612 repositories. 53 change documentation only.
 
