@@ -94,6 +94,19 @@ class Parsers(unittest.TestCase):
         self.assertIn("No tests found", runners.reason("gradle", out))
 
 
+    def test_first_error(self):
+        out = "x\n/a/b.rb:3:in 'Kernel.require': cannot load such file -- foo (LoadError)\n\tfrom y\n\tfrom z\n\tfrom w\n"
+        self.assertIn("cannot load such file -- foo", runners.reason("minitest", out))
+        self.assertIn("No module named 'x'", runners.reason("pytest", "tests/a.py:1\nE   ModuleNotFoundError: No module named 'x'\n"))
+
+    def test_adapt_adds_what_the_build_asks_for(self):
+        r = runners.Runner("cargo test", ["cargo", "test", "--test", "a"])
+        out = "error: target `a` in package `p` requires the features: `x`, `y-z`\nConsider enabling them\n"
+        self.assertTrue(runners.adapt(r, out))
+        self.assertEqual(r.argv[:4], ["cargo", "test", "--features", "x,y-z"])
+        self.assertFalse(runners.adapt(r, out))
+
+
 class PoetryLock(unittest.TestCase):
     def test_locked_versions_become_constraints(self):
         with tempfile.TemporaryDirectory() as d:

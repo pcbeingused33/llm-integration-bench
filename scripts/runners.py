@@ -14,6 +14,7 @@ Evidence is a dict:
 """
 from __future__ import annotations
 
+import fcntl
 import glob
 import hashlib
 import json
@@ -139,7 +140,8 @@ def parse_junit(paths):
                 tag = node.tag.rsplit("}", 1)[-1]
                 if tag in ("failure", "error"):
                     state = "fail"
-                    why = why or (node.get("message") or "") + " " + (node.text or "")
+                    said = [x[1:].strip() for x in (node.text or "").splitlines() if x.startswith("E  ")]
+                    why = why or " | ".join(said[:4]) or (node.get("message") or "") + " " + (node.text or "")
                     # pytest reports a module that does not import as an error on a nameless case
                     if tag == "error" and (not cls or "collection" in (node.get("message") or "")
                                            or "ImportError" in (node.text or "")[:400]):
@@ -314,6 +316,8 @@ HEALABLE = {
     "asyncpg": "asyncpg", "psycopg": "psycopg[binary]", "alembic": "alembic", "celery": "celery",
     "django": "django", "requests": "requests", "lxml": "lxml", "langchain_core": "langchain-core",
     "opentelemetry": "opentelemetry-sdk", "cryptography": "cryptography", "passlib": "passlib",
+    "pyfakefs": "pyfakefs", "pytest_subprocess": "pytest-subprocess", "pytest_lazyfixture": "pytest-lazy-fixture",
+    "requests_toolbelt": "requests-toolbelt", "parameterized": "parameterized", "ddt": "ddt",
     "structlog": "structlog", "loguru": "loguru", "networkx": "networkx", "litellm": "litellm",
 }
 SAID_MISSING = re.compile(r"No module named '([A-Za-z0-9_]+)|\b(email)-validator is not installed")
@@ -378,7 +382,7 @@ def poetry_lock(pkg_abs, dest):
     return path, sorted(extras)
 
 
-def setup_python(dest, tests, cache, package=None):
+def setup_python(dest, tests, cache, package=None, asof=None):
     """`uv sync` from the package that owns the test, from the most complete install to the
     barest; then the pip-style install; then plain requirements files for projects that are not
     packages at all. Dev requirements declared outside pyproject are added on top."""
@@ -387,7 +391,9 @@ def setup_python(dest, tests, cache, package=None):
     req_dir = nearest(dest, os.path.dirname(first), REQUIREMENTS)
     if pkg is None and req_dir is None and package is None:
         return False, "neither a Python package nor a requirements file above the test", None
-    if pkg is None or (req_dir is not None and len(req_dir) > len(pkg)):
+    # a deeper requirements file means a separate project, unless it only serves the tests
+    if pkg is None or (req_dir is not None and len(req_dir) > len(pkg)
+                       and not re.search(r"(^|/)tests?(/|$)", os.path.relpath(req_dir, pkg or "."))):
         pkg = req_dir
     if package is not None:
         pkg = req_dir = package
@@ -404,6 +410,10 @@ def setup_python(dest, tests, cache, package=None):
                  read(os.path.join(pkg_abs, "pyproject.toml")) + read(os.path.join(pkg_abs, "setup.py"))):
         env.update(SETUPTOOLS_SCM_PRETEND_VERSION="999.0.0", UV_DYNAMIC_VERSIONING_BYPASS="999.0.0")
 
+    # Without a lock, "the newest of everything" is not what the project ran either: take
+    # dependencies as they were when the pull request was merged.
+    if asof and nearest(dest, pkg, ["uv.lock"]) is None:
+        env["UV_EXCLUDE_NEWER"] = asof
     constraints, extras = poetry_lock(pkg_abs, dest)
     if constraints:
         env["UV_CONSTRAINT"] = constraints
@@ -431,15 +441,25 @@ def setup_python(dest, tests, cache, package=None):
                     break
     # requirements files: all of them when they are the only declaration, the dev/test ones otherwise
     reqs = sorted(p for g in REQUIREMENTS for p in glob.glob(os.path.join(glob.escape(os.path.join(dest, req_dir or "")), g)))
-    if synced:
+    if synced and nearest(dest, pkg, ["uv.lock", "poetry.lock"]) is not None:
         reqs = [r for r in reqs if re.search(r"dev|test", os.path.basename(r))]
+    _, origin = run(["git", "remote", "get-url", "origin"], cwd=dest)
     for r in reqs[:6]:
+        # a requirement on this same repository means this checkout, not today's main branch
+        text = read(r)
+        local = re.sub(rf"git\+{re.escape(origin.strip())}(?:\.git)?(?:@[^#\s]+)?#subdirectory=([\w./-]+)",
+                       lambda m: "file://" + os.path.join(dest, m.group(1)), text)
+        if local != text:
+            open(r, "w").write(local)
         rc, out = run([uv, "pip", "install", "-q", "--python", py, "-r", r],
                       cwd=os.path.dirname(r), timeout=SETUP_T, env=env)
         logs.append(out[-300:])
         if rc == 0 and not synced:
             synced = True
             path = [pkg_abs, os.path.join(pkg_abs, "src"), dest]
+    if not synced and env.pop("UV_EXCLUDE_NEWER", None):
+        # some indexes give no upload dates, and uv then finds nothing in them
+        return setup_python(dest, tests, cache, package)
     if not synced:
         return False, "\n".join(logs)[-900:], None
     dev = poetry_dev(os.path.join(pkg_abs, "pyproject.toml"))
@@ -480,7 +500,7 @@ def run_pytest(r, dest):
     if healed:
         ev["healed"] = healed
     if not ev["why"]:
-        ev["why"] = " ".join(out[-400:].split())
+        ev["why"] = " ".join(reason("pytest", out).split())
     return rc, ev, out[-900:]
 
 
@@ -497,13 +517,27 @@ def package_json(path):
         return {}
 
 
-def pnpm_bin(root):
+def node_tool(cache, name, version):
+    """An npm command-line tool at one version, installed once. `npx` would do it on demand, but the
+    parallel workers share its cache and break each other's install."""
+    home = os.path.join(cache, f"tool-{name}-{version}")
+    binp = os.path.join(home, "node_modules", ".bin", name)
+    os.makedirs(home, exist_ok=True)
+    with open(home + ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not os.path.exists(binp):
+            run(["npm", "install", "--no-audit", "--no-fund", "--prefix", home, f"{name}@{version}"],
+                cwd=home, timeout=300)
+    return binp
+
+
+def pnpm_bin(root, cache):
     """pnpm itself, or the exact version a project pins, which pnpm enforces."""
     pj = package_json(root)
     pin = (pj.get("engines") or {}).get("pnpm") or ""
     mo = re.match(r"pnpm@(\d[\d.]*)", pj.get("packageManager") or "")
     pin = mo.group(1) if mo else pin
-    return ["npx", "-y", f"pnpm@{pin}"] if re.fullmatch(r"\d+\.\d+\.\d+", pin) else ["pnpm"]
+    return [node_tool(cache, "pnpm", pin)] if re.fullmatch(r"\d+\.\d+\.\d+", pin) else ["pnpm"]
 
 
 def setup_node(dest, tests, cache):
@@ -524,15 +558,16 @@ def setup_node(dest, tests, cache):
     pm = package_json(root_abs).get("packageManager") or ""
     build = ["npm", "run", "build"]
     if has("pnpm-lock.yaml"):
-        pnpm = pnpm_bin(root_abs)
+        pnpm = pnpm_bin(root_abs, cache)
         mgr = pnpm + ["install", "--ignore-scripts", "--no-frozen-lockfile", "--reporter=append-only",
                       "--store-dir", os.path.join(cache, "pnpm-store")]
         build = pnpm + ["run", "build"]
     elif has("yarn.lock") and (has(".yarnrc.yml") or re.match(r"yarn@[2-9]", pm)):
         mgr, build = ["corepack", "yarn", "install"], ["corepack", "yarn", "build"]
     elif has("yarn.lock"):
-        mgr = ["npx", "-y", "yarn@1", "install", "--ignore-scripts", "--ignore-engines"]
-        build = ["npx", "-y", "yarn@1", "build"]
+        yarn = node_tool(cache, "yarn", "1.22.22")
+        mgr = [yarn, "install", "--ignore-scripts", "--ignore-engines"]
+        build = [yarn, "build"]
     elif has("bun.lock") or has("bun.lockb"):
         mgr, build = ["bun", "install", "--ignore-scripts"], ["bun", "run", "build"]
     else:
@@ -584,8 +619,8 @@ def setup_node(dest, tests, cache):
     builds = []
     name = package_json(os.path.join(dest, nearest(dest, os.path.dirname(first), ["package.json"]) or "")).get("name")
     if name and has("pnpm-lock.yaml"):
-        builds.append((root, pnpm_bin(root_abs) + ["--filter", f"{name}^...", "run", "build"]))
-        builds.append((root, pnpm_bin(root_abs) + ["--filter", name, "run", "build"]))
+        builds.append((root, pnpm_bin(root_abs, cache) + ["--filter", f"{name}^...", "run", "build"]))
+        builds.append((root, pnpm_bin(root_abs, cache) + ["--filter", name, "run", "build"]))
     if "build" in (package_json(root_abs).get("scripts") or {}):
         builds.append((root, build))
     return True, out[-300:], Runner(kind, argv, env, cwd=pkgdir, builds=builds, out=res)
@@ -610,11 +645,7 @@ def setup_rust(dest, tests, cache):
         for d in direct:
             argv += ["--test", d]
     # Compile once with the long limit, so that the timed test run only has to link and run.
-    _, out = run(argv + ["--no-run"], cwd=os.path.join(dest, crate), timeout=1800, env=env)
-    wanted = sorted({f for g in re.findall(r"requires the features: (.+)", out) for f in re.findall(r"`([\w./-]+)`", g)})
-    if wanted:
-        argv[2:2] = ["--features", ",".join(wanted)]
-        run(argv + ["--no-run"], cwd=os.path.join(dest, crate), timeout=1800, env=env)
+    run(argv + ["--no-run"], cwd=os.path.join(dest, crate), timeout=1800, env=env)
     return True, "", Runner("cargo test", argv, env, cwd=crate)
 
 
@@ -622,7 +653,7 @@ def setup_ruby(dest, tests, cache):
     root = nearest(dest, os.path.dirname(tests[0]), ["Gemfile", "*.gemspec"])
     if root is None:
         return False, "no Gemfile above the test file", None
-    env = {"BUNDLE_PATH": cache, "BUNDLE_FROZEN": "false", "BUNDLE_JOBS": "4", "RAILS_ENV": "test",
+    env = {"BUNDLE_PATH": f"{cache}/w{os.getpid()}", "BUNDLE_FROZEN": "false", "BUNDLE_JOBS": "4", "RAILS_ENV": "test",
            "RACK_ENV": "test", "BUNDLE_WITHOUT": "production:development_tools", "DISABLE_SPRING": "1"}
     if not os.path.exists(os.path.join(dest, root, "Gemfile")):
         with open(os.path.join(dest, root, "Gemfile"), "w") as f:
@@ -696,7 +727,7 @@ def setup_jvm(dest, tests, cache):
             root = os.path.dirname(root)
         wrap = os.path.join(dest, root, "mvnw")
         mvn = ["sh", wrap] if os.path.exists(wrap) else ["mvn"]
-        argv = mvn + ["-B", "-ntp", f"-Dmaven.repo.local={cache}/m2", "test", "-Dtest=" + ",".join(names),
+        argv = mvn + ["-B", "-ntp", f"-Dmaven.repo.local={cache}/m2-{os.getpid()}", "test", "-Dtest=" + ",".join(names),
                       "-DfailIfNoTests=false", "-Dsurefire.failIfNoSpecifiedTests=false",
                       "-Dcheckstyle.skip", "-Dspotless.check.skip", "-Dspotless.apply.skip", "-Denforcer.skip"]
         if mod != root:
@@ -725,7 +756,8 @@ def setup_php(dest, tests, cache):
     install = ["composer", "install", "--no-progress", "--no-scripts", "--ignore-platform-reqs"]
     rc, out = run(install, cwd=os.path.join(dest, root), timeout=SETUP_T, env=env)
     # a plugin that depends on the project itself: the shallow clone has no tag to take the version from
-    mo = re.search(r"requires? \S+/\S+ \^?v?(\d+\.\d+\.\d+)\S* -> .*is the root package", " ".join(out.split()))
+    name = re.escape(json.loads(read(os.path.join(dest, root, "composer.json")) or "{}").get("name") or "?")
+    mo = re.search(rf"requires? {name} [\^~>=v]*(\d+\.\d+\.\d+)", " ".join(out.split()))
     if rc != 0 and mo:
         env["COMPOSER_ROOT_VERSION"] = mo.group(1)
         rc, out = run(install, cwd=os.path.join(dest, root), timeout=SETUP_T, env=env)
@@ -828,6 +860,9 @@ def execute(r, dest):
     limit = 1800 if r.kind in ("cargo test", "maven", "gradle", "dotnet test") else TEST_T
     t0 = time.time()
     rc, out = run(r.argv, cwd=os.path.join(dest, r.cwd), timeout=limit, env=r.env)
+    if rc not in (0, 124) and adapt(r, out):
+        t0 = time.time()
+        rc, out = run(r.argv, cwd=os.path.join(dest, r.cwd), timeout=limit, env=r.env)
     if rc == 124 and time.time() - t0 >= limit - 1:
         return rc, None, out
     files = glob.glob(r.out, recursive=True) if r.out else []
@@ -846,15 +881,37 @@ def execute(r, dest):
     return rc, ev, out[-900:]
 
 
+def adapt(r, out):
+    """Give the build what its own message asks for: Cargo features, or a newer JDK. True if changed."""
+    wanted = sorted({f for g in re.findall(r"requires the features: (.+)", out) for f in re.findall(r"`([\w./-]+)`", g)})
+    if r.kind == "cargo test" and wanted and "--features" not in r.argv:
+        r.argv[2:2] = ["--features", ",".join(wanted)]
+        return True
+    newest = os.environ.get("JAVA_HOME_25_X64")
+    if r.kind in ("maven", "gradle") and newest and "JAVA_HOME" not in r.env and \
+            re.search(r"invalid (target|source) release|release version \d+ not supported|"
+                      r"languageVersion=2\d|requires at least JVM runtime version 2\d", out):
+        r.env["JAVA_HOME"] = newest
+        return True
+    return False
+
+
 def reason(kind, out):
-    """The lines of a failed build that say what happened, which Maven and Gradle bury."""
+    """The lines of a failed run that say what happened, which most tools bury."""
     if kind == "maven":
         said = [x[8:] for x in out.splitlines() if x.startswith("[ERROR] ") and len(x) > 12]
         return " | ".join(said[:5]) or out[-400:]
     if kind == "gradle":
         mo = re.search(r"(?:^.*error: .*\n)|\* What went wrong:\n(?:.*\n){1,5}", out, re.M)
         return mo.group(0) if mo else out[-400:]
-    return out[-400:]
+    return first_error(out) or out[-400:]
+
+
+def first_error(out):
+    """The first line that names an error, with the two after it."""
+    mo = re.search(r"^(?:E  .*|ERROR\b.*|INTERNALERROR> \w*Error.*|.*\b\w*(?:Error|Exception)\b\)?:? .*|"
+                   r".*\((?:\w+::)*\w*Error\).*|.*Cannot find (?:module|package).*)(?:\n.*){0,2}", out, re.M)
+    return mo.group(0)[:400] if mo else ""
 
 
 def command(r):

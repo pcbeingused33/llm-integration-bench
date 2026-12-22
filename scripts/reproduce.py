@@ -342,7 +342,8 @@ class Instance:
             fx = json.load(f)
         self.test_files = fx.get("test_files") or []
         self.recorded = fx.get("files") or []
-        self.resolve(repo, number, fx.get("merged_at"))
+        self.merged_at = fx.get("merged_at")
+        self.resolve(repo, number, self.merged_at)
         self.runner = None
 
     def resolve(self, repo, number, merged_at):
@@ -383,6 +384,7 @@ class Instance:
         if lang == "Python":
             more = {"package": d for prefix, d in (self.config.get("package") or {}).items()
                     if tests[0].startswith(prefix)}
+            more["asof"] = self.merged_at
         ok, log, runner = setup(self.dest, tests, self.caches[lang], **more)
         if not ok or runner is None:
             raise Stop("NO_RUNNER" if "unsupported test runner" in (log or "") else "SETUP_FAIL", (log or "")[-600:])

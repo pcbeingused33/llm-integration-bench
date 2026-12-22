@@ -8,11 +8,16 @@ sudo apt-get update -qq
 sudo apt-get install -y -qq --no-install-recommends php8.4-cli php8.4-curl php8.4-mbstring php8.4-xml php8.4-zip \
   php8.4-intl php8.4-sqlite3 php8.4-bcmath php8.4-gd >/dev/null
 sudo update-alternatives --set php /usr/bin/php8.4
-sudo apt-get install -y -qq --no-install-recommends erlang-nox erlang-dev \
-  libavif-dev libmariadb-dev libpq-dev libvips-dev portaudio19-dev libsndfile1 ffmpeg >/dev/null
-# the distribution's Elixir (1.14) is older than what current projects accept
-curl -fsSLo /tmp/elixir.zip https://github.com/elixir-lang/elixir/releases/download/v1.18.4/elixir-otp-25.zip
-sudo unzip -q -o /tmp/elixir.zip -d /opt/elixir && echo /opt/elixir/bin >> "$GITHUB_PATH"
+sudo apt-get install -y -qq --no-install-recommends \
+  libavif-dev libmariadb-dev libpq-dev libvips-dev portaudio19-dev libsndfile1 ffmpeg libbtrfs-dev libgpgme-dev >/dev/null
+# the distribution's Erlang and Elixir are older than what current projects accept
+curl -fsSLo /tmp/otp.tgz https://builds.hex.pm/builds/otp/amd64/ubuntu-24.04/OTP-27.3.4.21.tar.gz
+echo "da3b1eb484a6479744893d38409616831f6e99f6755aee392c15c7481d53085a  /tmp/otp.tgz" | sha256sum -c --quiet
+sudo mkdir -p /opt/otp && sudo tar xzf /tmp/otp.tgz -C /opt/otp --strip-components=1
+sudo /opt/otp/Install -minimal /opt/otp >/dev/null
+curl -fsSLo /tmp/elixir.zip https://github.com/elixir-lang/elixir/releases/download/v1.18.4/elixir-otp-27.zip
+sudo unzip -q -o /tmp/elixir.zip -d /opt/elixir
+{ echo /opt/otp/bin; echo /opt/elixir/bin; } >> "$GITHUB_PATH"
 pipx install uv >/dev/null
 sudo npm install -g --silent pnpm bun corepack --force
 wait
