@@ -39,7 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import runners  # noqa: E402
 from runners import BUILD_T, CLONE_T, run  # noqa: E402
 
-HARNESS = 2
+HARNESS = 3
 REPOS_CONFIG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "repos.json")
 
 
@@ -423,7 +423,8 @@ class Instance:
                     self.built_with = b
                     self.rec["build"] = " ".join(b[1])
                     rc, ev, tail = runners.execute(self.runner, self.dest)
-                    break
+                    if ev is None or ev["tests"]:
+                        break
         if ev is None:
             raise Stop("TIMEOUT", f"{what} timed out")
         ev["rc"], ev["tail"] = rc, tail
@@ -461,6 +462,10 @@ def one(inst, root, workdir, caches):
     rec = dict(repo=inst["repo"], number=inst["number"], lang=inst["lang"], title=inst["title"],
                url=inst.get("url"), harness=HARNESS, outcome=None, detail="")
     t0, it = time.time(), None
+    logs = os.environ.get("BENCH_LOGS")
+    if logs:
+        os.makedirs(logs, exist_ok=True)
+        runners.LOG = os.path.join(logs, inst["repo"].replace("/", "__") + f"-{inst['number']}.log")
     try:
         it = Instance(inst, root, workdir, caches, rec)
         it.setup()
@@ -497,4 +502,6 @@ def one(inst, root, workdir, caches):
         shutil.rmtree(os.path.join(workdir, inst["repo"].replace("/", "__") + f"-{inst['number']}"),
                       ignore_errors=True)
         rec["seconds"] = round(time.time() - t0, 1)
+        if runners.LOG and rec["outcome"] == "REPRODUCED" and os.path.exists(runners.LOG):
+            os.remove(runners.LOG)
     return rec

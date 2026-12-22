@@ -108,6 +108,39 @@ class Parsers(unittest.TestCase):
         self.assertFalse(runners.adapt(r, out))
 
 
+    def test_adapt_tries_the_other_vitest_configs_in_turn(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("vitest.config.ts", "vitest.e2e.config.ts", "vitest.browser.config.ts"):
+                (Path(d) / name).write_text("")
+            r = runners.Runner("vitest", ["npx", "-y", "vitest", "run", "--reporter=json", "src/e2e/a.test.ts"])
+            out = "No test files found, exiting with code 1\n"
+            self.assertTrue(runners.adapt(r, out, d))
+            self.assertEqual(r.argv[4], "--config=vitest.e2e.config.ts")
+            self.assertTrue(runners.adapt(r, out, d))
+            self.assertEqual(r.argv[4], "--config=vitest.browser.config.ts")
+            self.assertFalse(runners.adapt(r, out, d))
+            self.assertEqual(sum(x.startswith("--config") for x in r.argv), 1)
+
+    def test_adapt_picks_an_older_jdk_once_per_version(self):
+        r = runners.Runner("gradle", ["sh", "gradlew", "test"])
+        with unittest.mock.patch.dict("os.environ", {"JAVA_HOME_17_X64": "/17", "JAVA_HOME_11_X64": "/11"}):
+            out = "BUG! Unsupported class file major version 65"
+            self.assertTrue(runners.adapt(r, out))
+            self.assertEqual(r.env["JAVA_HOME"], "/17")
+            self.assertTrue(runners.adapt(r, out.replace("65", "61")))
+            self.assertEqual(r.env["JAVA_HOME"], "/11")
+            self.assertFalse(runners.adapt(r, out))
+
+    def test_mocha_options_come_from_the_projects_script(self):
+        flags, env = runners.mocha_options({"build": "tsc", "test": "A_CA=./ca.pem TS_FILES=true mocha -r ts-node/register 'test/**/*.ts'"})
+        self.assertEqual(flags, ["-r", "ts-node/register"])
+        self.assertEqual(env, {"A_CA": "./ca.pem", "TS_FILES": "true"})
+        self.assertEqual(runners.mocha_options({"test": "karma start"}), ([], {}))
+
+    def test_pytest_reason_is_the_end_of_the_traceback(self):
+        out = "ImportError while loading conftest 'c.py'.\nc.py:1: in <module>\nE   ImportError: libfoo.so is missing\n"
+        self.assertIn("libfoo.so is missing", runners.reason("pytest", out))
+
     def test_a_file_that_does_not_load_is_not_a_failed_test(self):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "r.xml"

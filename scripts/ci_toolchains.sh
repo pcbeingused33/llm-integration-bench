@@ -9,7 +9,7 @@ sudo apt-get install -y -qq --no-install-recommends php8.4-cli php8.4-curl php8.
   php8.4-intl php8.4-sqlite3 php8.4-bcmath php8.4-gd php8.4-mysql php8.4-pgsql >/dev/null
 sudo update-alternatives --set php /usr/bin/php8.4
 sudo apt-get install -y -qq --no-install-recommends \
-  libavif-dev libmariadb-dev libpq-dev libvips-dev portaudio19-dev libsndfile1 ffmpeg libbtrfs-dev libgpgme-dev libudev-dev >/dev/null
+  libavif-dev libmariadb-dev libpq-dev libvips-dev portaudio19-dev libsndfile1 ffmpeg libbtrfs-dev libgpgme-dev libudev-dev libkrb5-dev protobuf-compiler >/dev/null
 # the distribution's Erlang and Elixir are older than what current projects accept
 curl -fsSLo /tmp/otp.tgz https://builds.hex.pm/builds/otp/amd64/ubuntu-24.04/OTP-27.3.4.21.tar.gz
 echo "da3b1eb484a6479744893d38409616831f6e99f6755aee392c15c7481d53085a  /tmp/otp.tgz" | sha256sum -c --quiet

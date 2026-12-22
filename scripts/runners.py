@@ -43,6 +43,8 @@ def run(cmd, cwd=None, timeout=300, env=None):
                          start_new_session=True)
     try:
         out, _ = p.communicate(timeout=timeout)
+        if p.returncode:
+            keep_log(cmd, cwd, p.returncode, out or "")
         return p.returncode, out or ""
     except subprocess.TimeoutExpired:
         try:
@@ -50,10 +52,21 @@ def run(cmd, cwd=None, timeout=300, env=None):
         except ProcessLookupError:
             pass
         try:
-            p.communicate(timeout=20)
+            out, _ = p.communicate(timeout=20)
         except subprocess.TimeoutExpired:
-            pass
+            out = ""
+        keep_log(cmd, cwd, 124, out or "")
         return 124, "TIMEOUT"
+
+
+LOG = None  # where the commands that fail leave their output, for whoever looks into an instance
+
+
+def keep_log(cmd, cwd, rc, out):
+    if LOG:
+        with open(LOG, "a", errors="replace") as f:
+            said = out if len(out) < 12000 else out[:4000] + "\n[...]\n" + out[-8000:]
+            f.write(f"\n$ {cmd if isinstance(cmd, str) else shlex.join(cmd)}\n# in {cwd}, exit {rc}\n{said}\n")
 
 
 @dataclass
@@ -582,6 +595,26 @@ def pnpm_bin(root, cache):
     return [node_tool(cache, "pnpm", str(max(majors)))] if majors else ["pnpm"]
 
 
+def newer_node(root_abs):
+    """The bin directory of a newer Node, when the project asks for one that this machine also has."""
+    said = " ".join([read(os.path.join(root_abs, ".nvmrc")), read(os.path.join(root_abs, ".node-version"))])
+    said = said if said.strip() else str((package_json(root_abs).get("engines") or {}).get("node") or "")
+    wanted = min([int(v) for v in re.findall(r"(?<![\d.])(\d+)(?:\.[\dx*]+)*", said)] or [0])
+    here = re.match(r"v(\d+)", run(["node", "--version"], timeout=30)[1])
+    if not here or wanted <= int(here.group(1)):
+        return None
+    found = glob.glob(f"/opt/hostedtoolcache/node/{wanted}.*/x64/bin")
+    return sorted(found)[-1] if found else None
+
+
+def mocha_options(scripts):
+    """(flags, environment) that the project's own mocha script needs to load its tests."""
+    own = next((s for s in scripts.values() if re.search(r"(^|\s)mocha\s", str(s))), "")
+    before, _, after = own.partition("mocha ")
+    flags = [w for f in re.findall(r"(?:^|\s)(-r|--require|--import|--loader)[ =](\S+)", after) for w in f]
+    return flags, dict(re.findall(r"(?:^|\s)([A-Z][A-Z0-9_]*)=([^\s'\"$]+)(?=\s)", before))
+
+
 def setup_node(dest, tests, cache):
     first = tests[0]
     root = nearest(dest, os.path.dirname(first), LOCKS)
@@ -596,6 +629,9 @@ def setup_node(dest, tests, cache):
            "YARN_ENABLE_IMMUTABLE_INSTALLS": "false", "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0",
            "COREPACK_ENABLE_STRICT": "0", "BUN_INSTALL_CACHE_DIR": os.path.join(cache, "bun"),
            "NX_NO_CLOUD": "true", "TURBO_TELEMETRY_DISABLED": "1"}
+    newer = newer_node(root_abs)
+    if newer:
+        env["PATH"] = newer + os.pathsep + os.environ["PATH"]
     has = lambda n: os.path.exists(os.path.join(root_abs, n))
     pm = package_json(root_abs).get("packageManager") or ""
     build = ["npm", "run", "build"]
@@ -633,6 +669,8 @@ def setup_node(dest, tests, cache):
         cra = re.search(r"\b(react-scripts|react-app-rewired|craco) test\b", script)
         if cra:
             kind = "jest"
+        elif "stencil test" in script:
+            kind = "stencil"
         elif "vitest" in pj or "vitest.config" in cfgs:
             kind = "vitest"
         elif "jest" in pj or "jest.config" in cfgs:
@@ -661,7 +699,12 @@ def setup_node(dest, tests, cache):
                 + ["--test", "--test-reporter=junit", f"--test-reporter-destination={res}"],
         "mocha": ["npx", "-y", "mocha", "--reporter", "json", "--exit"],
         "ava": ["npx", "-y", "ava", "--tap"],
+        "stencil": ["npm", "run", "test", "--", "--json", f"--outputFile={res}", "--"],
     }[kind] + (["./" + p for p in rel] if kind == "bun" else rel)
+    if kind == "mocha":
+        flags, more = mocha_options(package_json(os.path.join(dest, pkgdir)).get("scripts") or {})
+        argv[3:3] = flags
+        env.update(more)
     # Builds, cheapest first. The package that owns the test needs its workspace dependencies
     # built, not the whole monorepo; the root build is the fallback.
     builds = []
@@ -671,6 +714,8 @@ def setup_node(dest, tests, cache):
         builds.append((root, pnpm_bin(root_abs, cache) + ["--filter", name, "run", "build"]))
     if "build" in (package_json(root_abs).get("scripts") or {}):
         builds.append((root, build))
+    if not has("pnpm-lock.yaml") and package_json(root_abs).get("workspaces") and build[0] == "npm":
+        builds.append((root, ["npm", "run", "build", "--workspaces", "--if-present"]))
     return True, out[-300:], Runner(kind, argv, env, cwd=pkgdir, builds=builds, out=res)
 
 
@@ -768,7 +813,8 @@ def setup_dotnet(dest, tests, cache):
     proj = os.path.basename(glob.glob(os.path.join(glob.escape(os.path.join(dest, proj_dir)), "*.csproj"))[0])
     env = {"NUGET_PACKAGES": cache, "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1",
            "DOTNET_ROLL_FORWARD": "Major", "TreatWarningsAsErrors": "false", "NuGetAudit": "false",
-           "RunAnalyzers": "false"}
+           "RunAnalyzers": "false", "NBGV_GitEngine": "Disabled",  # a version from git history, which is shallow
+           "NO_MOBILE": "true"}
     # global.json pins one SDK build; any newer one builds these projects. The rest of the file
     # (msbuild-sdks) says where the project's own build tools come from, and stays.
     gj = os.path.join(dest, nearest(dest, proj_dir, ["global.json"]) or "", "global.json")
@@ -812,7 +858,7 @@ def setup_jvm(dest, tests, cache):
         mvn = ["sh", wrap] if os.path.exists(wrap) else ["mvn"]
         argv = mvn + ["-B", "-ntp", f"-Dmaven.repo.local={cache}/m2-{os.getpid()}", "test", "-Dtest=" + ",".join(names),
                       "-DfailIfNoTests=false", "-Dsurefire.failIfNoSpecifiedTests=false",
-                      "-Dcheckstyle.skip", "-Dspotless.check.skip", "-Dspotless.apply.skip", "-Denforcer.skip"]
+                      "-Dcheckstyle.skip", "-Dspotless.check.skip", "-Dspotless.apply.skip", "-Denforcer.skip", "-Dfmt.skip"]
         if mod != root:
             argv += ["-pl", os.path.relpath(mod, root or "."), "-am"]
         rep = os.path.join(dest, mod, "target", "surefire-reports", "TEST-*.xml")
@@ -941,6 +987,9 @@ def pick_tests(dest, test_files):
     if not groups:
         return None
     lang, files = max(groups.items(), key=lambda kv: len(kv[1]))
+    if lang == "TypeScript":  # browser specs beside unit tests: no unit runner takes them
+        unit = [t for t in files if not re.search(r"""from ['"]@playwright/test['"]""", read(os.path.join(dest, t)))]
+        files = unit or files
     ext = os.path.splitext(files[0])[1].lower()
     # one package per instance: the files that share the first one's nearest manifest
     return lang, BY_EXT[ext][1], files[:12]
@@ -956,7 +1005,9 @@ def execute(r, dest):
     limit = 1800 if r.kind in ("cargo test", "maven", "gradle", "dotnet test") else TEST_T
     t0 = time.time()
     rc, out = run(r.argv, cwd=os.path.join(dest, r.cwd), timeout=limit, env=r.env)
-    if rc not in (0, 124) and adapt(r, out):
+    for _ in range(4):
+        if rc in (0, 124) or not adapt(r, out, dest):
+            break
         t0 = time.time()
         rc, out = run(r.argv, cwd=os.path.join(dest, r.cwd), timeout=limit, env=r.env)
     if rc == 124 and time.time() - t0 >= limit - 1:
@@ -964,7 +1015,7 @@ def execute(r, dest):
     files = glob.glob(r.out, recursive=True) if r.out else []
     ev = {
         "go test": lambda: parse_go(out), "vitest": lambda: parse_js_json(r.out),
-        "jest": lambda: parse_js_json(r.out), "bun": lambda: parse_junit(files),
+        "jest": lambda: parse_js_json(r.out), "stencil": lambda: parse_js_json(r.out), "bun": lambda: parse_junit(files),
         "node": lambda: parse_node(files), "mocha": lambda: parse_mocha(out), "ava": lambda: parse_tap(out),
         "cargo test": lambda: parse_cargo(out), "rspec": lambda: parse_rspec(r.out),
         "minitest": lambda: parse_minitest(out), "dotnet test": lambda: parse_trx(files),
@@ -981,8 +1032,30 @@ def execute(r, dest):
     return rc, ev, out[-900:]
 
 
-def adapt(r, out):
-    """Give the build what its own message asks for: Cargo features, or a newer JDK. True if changed."""
+TOOLCHAINS = """<?xml version="1.0"?>
+<toolchains>%s</toolchains>
+"""
+
+
+def adapt(r, out, dest=""):
+    """Give the build what its own message asks for: Cargo features, another JDK, a browser, the
+    config that covers the test. True if changed."""
+    if r.kind == "vitest" and "No test files found" in out:
+        # the default config leaves these tests out: another one of the project's takes them
+        here = os.path.join(dest, r.cwd)
+        tried = [a for a in r.argv if a.startswith("--config=")]
+        names = sorted(os.path.basename(p) for p in glob.glob(os.path.join(glob.escape(here), "vitest.*.config.*")))
+        names.sort(key=lambda n: n.split(".")[1] not in " ".join(x for x in r.argv if x not in tried))
+        left = names[names.index(tried[0][9:]) + 1:] if tried and tried[0][9:] in names else names
+        if left:
+            r.argv = [a for a in r.argv if a not in tried]
+            r.argv.insert(4, "--config=" + left[0])
+            return True
+    if "playwright install" in out and r.kind in ("vitest", "jest", "pytest") and "BENCH_BROWSER" not in r.env:
+        r.env["BENCH_BROWSER"] = "1"
+        run(["npx", "-y", "playwright", "install", "--with-deps", "chromium"], cwd=os.path.join(dest, r.cwd),
+            timeout=600, env=r.env)
+        return True
     wanted = sorted({f for g in re.findall(r"requires the features: (.+)", out) for f in re.findall(r"`([\w./-]+)`", g)})
     if r.kind == "cargo test" and wanted and "--features" not in r.argv:
         r.argv[2:2] = ["--features", ",".join(wanted)]
@@ -992,6 +1065,26 @@ def adapt(r, out):
             re.search(r"invalid (target|source) release|release version \d+ not supported|"
                       r"languageVersion=2\d|requires at least JVM runtime version 2\d", out):
         r.env["JAVA_HOME"] = newest
+        return True
+    # a build tool older than the JDK it runs on
+    older = os.environ.get("JAVA_HOME_17_X64") if "JAVA_HOME" not in r.env else os.environ.get("JAVA_HOME_11_X64")
+    if r.kind in ("maven", "gradle") and older and older != r.env.get("JAVA_HOME") and \
+            re.search(r"Unsupported class file major version (6\d|55)", out):
+        r.env["JAVA_HOME"] = older
+        return True
+    if r.kind == "maven" and "Cannot find matching toolchain" in out and "-t" not in r.argv:
+        jdks = [(v, os.environ.get(f"JAVA_HOME_{v}_X64")) for v in (8, 11, 17, 21, 25)]
+        path = os.path.join(dest, ".bench-toolchains.xml")
+        with open(path, "w") as f:
+            f.write(TOOLCHAINS % "".join(
+                f"<toolchain><type>jdk</type><provides><version>{n}</version></provides>"
+                f"<configuration><jdkHome>{home}</jdkHome></configuration></toolchain>"
+                for v, home in jdks if home for n in ([v, "1.8"] if v == 8 else [v])))
+        r.argv += ["-t", path]
+        return True
+    # a sibling module that is only complete once packaged (shaded classes)
+    if r.kind == "maven" and "-am" in r.argv and "test" in r.argv and re.search(r"package \S+ does not exist", out):
+        r.argv[r.argv.index("test")] = "package"
         return True
     return False
 
@@ -1004,6 +1097,10 @@ def reason(kind, out):
     if kind == "gradle":
         mo = re.search(r"(?:^.*error: .*\n)|\* What went wrong:\n(?:.*\n){1,5}", out, re.M)
         return mo.group(0) if mo else out[-400:]
+    if kind == "pytest":  # the end of a traceback, not where it starts
+        said = re.findall(r"^E   +(\S.*)", out, re.M)
+        if said:
+            return (first_error(out).splitlines() or [""])[0][:150] + " | " + said[-1][:240]
     return first_error(out) or out[-400:]
 
 
