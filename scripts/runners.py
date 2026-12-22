@@ -14,6 +14,7 @@ Evidence is a dict:
 """
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import glob
 import hashlib
@@ -75,6 +76,15 @@ def read(path):
         return open(path, errors="replace").read()
     except OSError:
         return ""
+
+
+@contextlib.contextmanager
+def locked(path):
+    """One worker at a time, for what the workers share."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".lock", "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
 
 
 def nearest(dest, start, names):
@@ -331,6 +341,9 @@ HEALABLE = {
     "opentelemetry": "opentelemetry-sdk", "cryptography": "cryptography", "passlib": "passlib",
     "pyfakefs": "pyfakefs", "pytest_subprocess": "pytest-subprocess", "pytest_lazyfixture": "pytest-lazy-fixture",
     "requests_toolbelt": "requests-toolbelt", "parameterized": "parameterized", "ddt": "ddt",
+    "regex": "regex", "chromadb": "chromadb", "weaviate": "weaviate-client", "qdrant_client": "qdrant-client",
+    "pinecone": "pinecone", "pymilvus": "pymilvus", "elasticsearch": "elasticsearch", "opensearchpy": "opensearch-py",
+    "pydantic_settings": "pydantic-settings", "mcp": "mcp", "neo4j": "neo4j", "pypdf": "pypdf", "nltk": "nltk",
     "structlog": "structlog", "loguru": "loguru", "networkx": "networkx", "litellm": "litellm",
 }
 SAID_MISSING = re.compile(r"No module named '([A-Za-z0-9_]+)|\b(email)-validator is not installed")
@@ -354,9 +367,10 @@ def uv_for(dest, pkg, cache):
     spec = "uv" + re.sub(r"\s+", "", pin if pin[0] in "=<>~!" else "==" + pin)
     venv = os.path.join(cache, "uv-" + hashlib.sha1(spec.encode()).hexdigest()[:10])
     binp = os.path.join(venv, "bin", "uv")
-    if not os.path.exists(binp):
-        run(["python3", "-m", "venv", venv], timeout=120)
-        run([os.path.join(venv, "bin", "pip"), "install", "-q", spec], timeout=300)
+    with locked(venv):
+        if not os.path.exists(binp):
+            run(["python3", "-m", "venv", venv], timeout=120)
+            run([os.path.join(venv, "bin", "pip"), "install", "-q", spec], timeout=300)
     return binp if os.path.exists(binp) else "uv"
 
 
@@ -513,7 +527,7 @@ def run_pytest(r, dest):
             argv[3:3] = ["-o", "addopts="]
             continue
         ev = parse_junit([r.out])
-        if "pass" in ev["tests"].values() or rc == 0 or len(healed) >= 5:
+        if "pass" in ev["tests"].values() or rc == 0 or len(healed) >= 8:
             break
         mo = SAID_MISSING.search(out + " " + ev["why"])
         top = (mo.group(1) or "email_validator") if mo else None
@@ -549,8 +563,7 @@ def node_tool(cache, name, version):
     home = os.path.join(cache, f"tool-{name}-{version}")
     binp = os.path.join(home, "node_modules", ".bin", name)
     os.makedirs(home, exist_ok=True)
-    with open(home + ".lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with locked(home):
         if not os.path.exists(binp):
             run(["npm", "install", "--no-audit", "--no-fund", "--prefix", home, f"{name}@{version}"],
                 cwd=home, timeout=300)
@@ -562,8 +575,11 @@ def pnpm_bin(root, cache):
     pj = package_json(root)
     pin = (pj.get("engines") or {}).get("pnpm") or ""
     mo = re.match(r"pnpm@(\d[\d.]*)", pj.get("packageManager") or "")
-    pin = mo.group(1) if mo else pin
-    return [node_tool(cache, "pnpm", pin)] if re.fullmatch(r"\d+\.\d+\.\d+", pin) else ["pnpm"]
+    pin = re.sub(r"([<>=])\s+", r"\1", mo.group(1) if mo else pin)
+    if re.fullmatch(r"\d+\.\d+\.\d+", pin):
+        return [node_tool(cache, "pnpm", pin)]
+    majors = [int(v) for v in re.findall(r"(?:[\^~]|(?<![\d.<>=]))(\d+)(?:\.[\dx*]+)*", pin)]
+    return [node_tool(cache, "pnpm", str(max(majors)))] if majors else ["pnpm"]
 
 
 def setup_node(dest, tests, cache):
@@ -684,17 +700,24 @@ def setup_rust(dest, tests, cache):
 def rails_database(app, env):
     """Load the schema of a Rails app into a database of this worker's own, on the local server its
     config/database.yml asks for (see ci_toolchains.sh), or into its SQLite file."""
-    conf = read(os.path.join(app, "config", "database.yml"))
+    path = os.path.join(app, "config", "database.yml")
+    samples = glob.glob(glob.escape(path) + ".*") + glob.glob(os.path.join(glob.escape(app), "config", "database.*.yml"))
+    if not os.path.exists(path) and samples:
+        shutil.copy(sorted(samples)[0], path)
+    conf = read(path)
     scheme = "postgresql" if "postgres" in conf else "mysql2" if "mysql2" in conf else "trilogy" if "trilogy" in conf else ""
     if scheme:
         who = "postgres:bench@127.0.0.1:5432" if scheme == "postgresql" else "root:root@127.0.0.1:3306"
-        env["DATABASE_URL"] = f"{scheme}://{who}/bench_w{os.getpid()}"
+        name = f"bench_w{os.getpid()}"
+        env["DATABASE_URL"] = f"{scheme}://{who}/{name}"
+        for sql in (f"DROP DATABASE IF EXISTS {name}", f"CREATE DATABASE {name}"):
+            run(["psql", "-h", "127.0.0.1", "-U", "postgres", "-c", sql] if scheme == "postgresql" else
+                ["mysql", "-h", "127.0.0.1", "-uroot", "-proot", "-e", sql], timeout=60, env={"PGPASSWORD": "bench"})
     env["DISABLE_DATABASE_ENVIRONMENT_CHECK"] = "1"
     rake = ["bundle", "exec", "rake"]
-    run(rake + ["db:drop"], cwd=app, timeout=300, env=env)
-    rc, _ = run(rake + ["db:create", "db:schema:load"], cwd=app, timeout=600, env=env)
+    rc, _ = run(rake + ["db:schema:load"], cwd=app, timeout=600, env=env)
     if rc != 0:
-        run(rake + ["db:create", "db:migrate"], cwd=app, timeout=600, env=env)
+        run(rake + ["db:migrate"], cwd=app, timeout=600, env=env)
 
 
 def setup_ruby(dest, tests, cache):
@@ -719,7 +742,8 @@ def setup_ruby(dest, tests, cache):
             open(p, "w").write(text)
     lock = os.path.join(dest, root, "Gemfile.lock")
     if os.path.exists(lock):  # an old Bundler named there does not run on a current Ruby
-        open(lock, "w").write(re.sub(r"\nBUNDLED WITH\n.*\n?", "\n", read(lock)))
+        locked = re.sub(r"\nBUNDLED WITH\n.*\n?", "\n", read(lock))
+        open(lock, "w").write(locked)
     rc, out = run(["bundle", "install"], cwd=os.path.join(dest, root), timeout=SETUP_T, env=env)
     if rc != 0:
         return False, out[-900:], None
@@ -743,7 +767,8 @@ def setup_dotnet(dest, tests, cache):
         return False, "no .csproj above the test file", None
     proj = os.path.basename(glob.glob(os.path.join(glob.escape(os.path.join(dest, proj_dir)), "*.csproj"))[0])
     env = {"NUGET_PACKAGES": cache, "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1",
-           "DOTNET_ROLL_FORWARD": "Major", "TreatWarningsAsErrors": "false", "NuGetAudit": "false"}
+           "DOTNET_ROLL_FORWARD": "Major", "TreatWarningsAsErrors": "false", "NuGetAudit": "false",
+           "RunAnalyzers": "false"}
     # global.json pins one SDK build; any newer one builds these projects. The rest of the file
     # (msbuild-sdks) says where the project's own build tools come from, and stays.
     gj = os.path.join(dest, nearest(dest, proj_dir, ["global.json"]) or "", "global.json")

@@ -1,7 +1,9 @@
 {
- "LottieFiles/dotlottie-web": {"after": [["npx", "playwright", "install", "--with-deps", "chromium"]]},
- "StarTrail-org/LEANN": {"package": {"tests": "packages/leann-core"}},
+ "activeagents/activeagent": {"env": {"BUNDLE_GEMFILE": "{repo}/gemfiles/rails8.gemfile"}},
  "heymrun/heym": {"env": {"ENCRYPTION_KEY": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "SECRET_KEY": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}},
+ "Kong/unirest-java": {"exclusive": true},
+ "LottieFiles/dotlottie-web": {"after": [["npx", "playwright", "install", "--with-deps", "chromium"]]},
  "rhesis-ai/rhesis": {"package": {"tests/sdk": "sdk", "tests/backend": "apps/backend", "tests/penelope": "penelope"}},
+ "StarTrail-org/LEANN": {"package": {"tests": "packages/leann-core"}},
  "temporalio/ai-integrations": {"env": {"UV_NO_EDITABLE": "1"}}
 }

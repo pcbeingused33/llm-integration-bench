@@ -26,11 +26,13 @@ Used by run_pool.py (which runs it over a pool) and grade.py (which scores a mod
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
 import shutil
 import sys
+import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -379,13 +381,14 @@ class Instance:
         lang, setup, tests = picked
         self.rec.update(runner_lang=lang, tests_run=tests)
         # config/repos.json covers what cannot be inferred: `env`, the `package` that a test belongs
-        # to when it does not sit inside it, and commands to run `after` the install
+        # to when it does not sit inside it, commands to run `after` the install, and `exclusive` for
+        # tests that listen on a fixed port
         more = {}
         if lang == "Python":
             more = {"package": d for prefix, d in (self.config.get("package") or {}).items()
                     if tests[0].startswith(prefix)}
             more["asof"] = self.merged_at
-        extra = self.config.get("env") or {}
+        extra = {k: v.replace("{repo}", self.dest) for k, v in (self.config.get("env") or {}).items()}
         saved = {k: os.environ.get(k) for k in extra}
         os.environ.update(extra)
         try:
@@ -395,7 +398,7 @@ class Instance:
                 os.environ.pop(k) if v is None else os.environ.update({k: v})
         if not ok or runner is None:
             raise Stop("NO_RUNNER" if "unsupported test runner" in (log or "") else "SETUP_FAIL", (log or "")[-600:])
-        runner.env.update(self.config.get("env") or {})
+        runner.env.update(extra)
         self.runner, self.built_with = runner, None
         for argv in self.config.get("after") or []:
             run(argv, cwd=self.dest, timeout=BUILD_T, env=runner.env)
@@ -408,7 +411,10 @@ class Instance:
     def test(self, what):
         if self.built_with:
             self.build(*self.built_with)
-        rc, ev, tail = runners.execute(self.runner, self.dest)
+        # tests that listen on a fixed port cannot run beside themselves
+        with runners.locked(os.path.join(tempfile.gettempdir(), "bench-one-at-a-time")) if self.config.get("exclusive") \
+                else contextlib.nullcontext():
+            rc, ev, tail = runners.execute(self.runner, self.dest)
         # A test that cannot even load (a workspace package imported as built, a generated
         # module) is not a verdict. Build lazily, only when that is what happened.
         if ev is not None and not ev["tests"] and rc != 0 and not self.built_with:

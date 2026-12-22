@@ -48,7 +48,7 @@ def checkout(root, inst, tree, gitdir):
              git + ["fetch", "-q", "--depth", "1", url, inst["base"]],
              git + ["checkout", "-q", "-f", "FETCH_HEAD"]]
     for s in steps:
-        rc, out = run(s, cwd=tree, timeout=600)
+        rc, out = run(s, cwd=tree, timeout=1500)  # some repositories are very large
         if rc != 0:
             raise RuntimeError(out[-300:])
     fx = classify.load(root, inst["repo"], inst["number"])

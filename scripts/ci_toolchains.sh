@@ -6,7 +6,7 @@ sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcac
 sudo add-apt-repository -y ppa:ondrej/php >/dev/null
 sudo apt-get update -qq
 sudo apt-get install -y -qq --no-install-recommends php8.4-cli php8.4-curl php8.4-mbstring php8.4-xml php8.4-zip \
-  php8.4-intl php8.4-sqlite3 php8.4-bcmath php8.4-gd >/dev/null
+  php8.4-intl php8.4-sqlite3 php8.4-bcmath php8.4-gd php8.4-mysql php8.4-pgsql >/dev/null
 sudo update-alternatives --set php /usr/bin/php8.4
 sudo apt-get install -y -qq --no-install-recommends \
   libavif-dev libmariadb-dev libpq-dev libvips-dev portaudio19-dev libsndfile1 ffmpeg libbtrfs-dev libgpgme-dev libudev-dev >/dev/null

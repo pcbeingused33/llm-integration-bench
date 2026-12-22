@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -121,6 +122,24 @@ class Parsers(unittest.TestCase):
             for spec, want in ((">=3.9", "3.12"), (">=3.14", "3.14"), (">=3.9,<3.12", "3.11"), ("^3.10", "3.12"), ("==3.11.*", "3.11")):
                 (Path(d) / "pyproject.toml").write_text(f'[project]\nrequires-python = "{spec}"\n')
                 self.assertEqual(runners.python_for(d), want, spec)
+
+
+    def test_pnpm_major_from_the_range_a_project_accepts(self):
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(
+                runners, "node_tool", lambda cache, name, version: version):
+            for pin, want in (("^9.0.0 || ^10.0.0", "10"), (">= 8.6.0", "pnpm"), ("10.x", "10"), ("9.1.2", "9.1.2"), ("", "pnpm")):
+                (Path(d) / "package.json").write_text(json.dumps({"engines": {"pnpm": pin}}))
+                self.assertEqual(runners.pnpm_bin(d, d), [want], pin)
+
+    def test_rails_lock_survives_losing_its_bundler_line(self):
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(runners, "run", lambda *a, **k: (0, "")):
+            (Path(d) / "Gemfile").write_text('source "https://rubygems.org"\nruby "3.3.1"\ngem "pagy"\n')
+            (Path(d) / "Gemfile.lock").write_text("GEM\n  specs:\n    pagy (9.3.5)\n\nBUNDLED WITH\n   2.6.7\n")
+            (Path(d) / "test").mkdir()
+            runners.setup_ruby(d, ["test/a_test.rb"], d)
+            self.assertIn("pagy (9.3.5)", (Path(d) / "Gemfile.lock").read_text())
+            self.assertNotIn("BUNDLED", (Path(d) / "Gemfile.lock").read_text())
+            self.assertNotIn("3.3.1", (Path(d) / "Gemfile").read_text())
 
 
 class PoetryLock(unittest.TestCase):
