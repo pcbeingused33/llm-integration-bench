@@ -8,6 +8,7 @@ paths are rewritten to placeholders.
 Usage: merge_results.py <scored.json> <results/pool.jsonl> <shard.jsonl>...
 """
 import json
+import os
 import re
 import sys
 
@@ -72,6 +73,7 @@ def main():
                 new += 1
             else:
                 refused += 1
+    os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
     with open(dst, "w", encoding="utf-8") as f:
         for key in sorted(merged):
             f.write(json.dumps(merged[key], ensure_ascii=False) + "\n")

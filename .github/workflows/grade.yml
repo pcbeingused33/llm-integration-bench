@@ -1,0 +1,52 @@
+name: Grade
+
+# Score the patches in eval/predictions/ on the instances of eval/sample.json. Runs third-party code,
+# so it holds no secret and a read-only token; the grades are downloaded and committed by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: "Parallel parts"
+        default: "10"
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.p.outputs.shards }}
+    steps:
+      - id: p
+        env:
+          N: ${{ inputs.shards }}
+        run: python3 -c 'import json,os; n=int(os.environ["N"]); print("shards="+json.dumps([f"{i}/{n}" for i in range(1,n+1)]))' >> "$GITHUB_OUTPUT"
+
+  grade:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Toolchains
+        run: sh scripts/ci_toolchains.sh
+      - name: Grade
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          git clone -q --depth 1 https://github.com/pcbeingused33/merge-log-data ../corpus
+          mkdir -p out
+          python3 -I scripts/grade.py ../corpus eval/sample.json "$BENCH_WORK" "out/grades-${SHARD%%/*}.jsonl" \
+            eval/predictions/*.jsonl --shard "$SHARD" --workers 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: grades-${{ strategy.job-index }}
+          path: out

@@ -1,91 +1,82 @@
 # llm-integration-bench
 
-A benchmark of LLM-integration bug fixes that upstream maintainers merged. Of 960 usable Go, Python
-and TypeScript fixes, **625 turn into runnable instances** (65%): the test fails at the base commit,
-passes with the fix, and both results hold on a second run. `RESULTS.md` has the figures and what
-they do not establish; `data/instances_2026-11-20.jsonl` is the list. Version 0.1, work in progress:
-no model has been evaluated on it yet.
+A benchmark of real bug fixes in the code between applications and language models: streaming, tool
+calls, token and cost accounting, provider API changes, retired model names. Every instance is a pull
+request that the maintainers of an open source project merged, with a test that fails without the fix
+and passes with it.
 
-## Working notes
+<!-- figures -->
+_Updated 2026-12-22._
 
-A benchmark built from fixes that upstream maintainers merged, in the layer between
-applications and LLM providers: streaming and tool calls, token and cost accounting, provider
-API compatibility, retired model defaults, finish and stop reasons. The corpus is
-[`merge-log-data`](https://github.com/pcbeingused33/merge-log-data): 1,488 merged pull requests in 369 repositories, with the diff of every one.
+|  |  |
+| --- | --- |
+| Runnable instances | **134** of 190 merged fixes attempted (71%) |
+| Provider-facing | 60 |
+| Repositories | 92 |
+| Languages | Python 44, Go 43, TypeScript 25, C# 11, Rust 4, Java 3, Ruby 2, Kotlin 1, PHP 1 |
 
-The point is the label. An instance is not "something that looked wrong to me", it is a change a
-maintainer accepted, with the test that goes with it, in five languages.
+<!-- /figures -->
 
-## What counts as an instance
+The full tables are in [RESULTS.md](RESULTS.md), and the kinds of bug and how often each recurs in
+[taxonomy.md](taxonomy.md).
+
+## What an instance is
 
 At the pull request's base commit:
 
 ```
-base + test half of the change            ->  the test FAILS
-base + test half + code half of the change ->  the test PASSES
+base + its tests                 ->  some test FAILS
+base + its tests + its code      ->  that test PASSES, and nothing that passed before fails
 ```
 
-That is the whole definition. Everything else is machinery to find out.
+Both results have to hold on a second run. Results are read test by test from the runner's own
+report, never from an exit code, which looks the same for a failed assertion and a missing dependency.
 
-## Pipeline
+## Use it
 
-| Step | Script | Output |
-| --- | --- | --- |
-| 1. Score every fix from its diff alone | `scripts/score_fixes.py` | `data/scored_*.json`: candidate / maybe / no, and why |
-| 2. Reproduce a stratified sample | `scripts/reproduce.py` | one record per instance with the outcome |
-| 3. Characterise the corpus | `scripts/taxonomy.py`, `scripts/classify.py`; hand labels in `data/labels/` | `taxonomy.md` |
+`data/instances.jsonl` has one instance per line: repository, base commit, test files, the tests that
+must go from failing to passing (`fail_to_pass`), category and size. [data/README.md](data/README.md)
+describes the fields. The diffs are in [merge-log-data](https://github.com/pcbeingused33/merge-log-data),
+at `fixes/<owner>/<repo>/<number>.json`.
 
-Step 1 is cheap and static, and it removes what cannot work: no test in the diff, a test-only or
-docs-only change, lockfiles or vendored trees, a test that needs a live provider credential.
+To score a model, write its patches as `{"repo", "number", "model", "patch", "error": null}` lines and run:
 
-## How the base is found
+```sh
+git clone --depth 1 https://github.com/pcbeingused33/merge-log-data ../merge-log-data
+python3 -I scripts/grade.py ../merge-log-data eval/sample.json /tmp/bench grades.jsonl my_patches.jsonl
+```
 
-A pull request branch is not a clean base. The pipeline merges `main` into its branches, and
-rebased branches carry `main`'s history on the first-parent line too. So `head^1` brings
-unrelated changes (on `k8sgpt#1905` it brought 14 files for a 2-file fix). `reproduce.py`
-isolates the change in one of two ways and accepts it only if its added and deleted lines match
-the per-file counts GitHub recorded for the pull request, which is a check independent of the
-git history:
+The grader runs the merged fix first, in the same environment, and leaves a bug out when that does not
+work. Only the Python standard library is needed, plus the toolchain of each language you grade
+(`scripts/check_env.sh`). It installs and runs third-party code: use a throwaway machine or container.
 
-1. a single commit whose own diff touches exactly the recorded files;
-2. otherwise the run of commits at the branch tip, for as long as each commit touches only
-   recorded files. The run ends at the first commit that touches anything else.
+## How it is built
 
-If neither matches the recorded counts the instance is rejected (`NO_FIX_COMMIT`) rather than
-guessed.
-
-## Outcomes, and why the exit code is not trusted
-
-Validity is decided on test counts parsed from machine-readable runner output (`go test -json`,
-pytest `--junitxml`, vitest and jest JSON), never on the exit code. A non-zero exit means a
-failing assertion, a startup error, a bad flag and a missing dependency alike, and the harness
-recorded exactly that mistake once: it passed vitest a reporter that vitest 4 had removed, vitest
-died on startup, and four instances were reported as "the fix does not work" when no test had run.
-
-| Outcome | Meaning |
+| Step | Script |
 | --- | --- |
-| `REPRODUCED` | fails at base, passes with the fix, and tests demonstrably ran |
-| `TEST_PASSES_AT_BASE` | the test does not catch the bug, so it is not an instance |
-| `STILL_FAILS_AFTER_FIX` | tests ran and still failed after the fix |
-| `RUNNER_ERROR` | no test ran, before or after: an environment problem, not a verdict |
-| `NO_FIX_COMMIT` | history and the recorded line counts do not isolate the change |
-| `SPLIT_FAIL` | the change has no test half or no code half |
-| `APPLY_FAIL`, `SETUP_FAIL`, `NO_RUNNER`, `TIMEOUT` | plumbing |
+| Score every merged fix from its diff: has a test, can run offline, no lockfiles | `scripts/score_fixes.py` |
+| Find the base commit by matching the recorded diff against the real files | `scripts/reproduce.py` |
+| Install, run and read the tests, in ten languages | `scripts/runners.py` |
+| Rebuild every published figure | `scripts/report.py` |
 
-A reproduced instance also records `fail_kind`, how it failed at base:
+A [workflow](.github/workflows/reproduce.yml) does this once a day for the fixes merged since the last
+run. The jobs that run third-party code have no secrets and cannot write to this repository.
 
-- `assertion`: the strongest signal, an assertion failed;
-- `error`: the test imports or calls code that does not exist yet, an import or build error;
-- `no_tests_ran`: nothing ran at base, credible only because the fix then makes tests run.
+## Limits
 
-## What this does not yet establish
+- **One author.** Every fix comes from pull requests opened by one account, most of them written with
+  AI assistance, in good part by Claude models, and disclosed as such. They are the bugs that process
+  finds and can fix, so rates here are probably higher than on bugs chosen another way, and Claude
+  models may have an edge.
+- **The tests come with the fix.** The same pull request wrote both. A test shows that two states differ;
+  it does not prove that the behaviour is the best one, although a maintainer accepted it.
+- **Mostly small.** Many fixes change fewer than 20 lines.
+- **Public.** A model trained after a fix was merged may have seen it.
+- **Not all of it is about language models.** Projects that use a model also have ordinary bugs. Those are
+  kept and marked `"provider_facing": false`; the split is made by a classifier that agrees with hand
+  labels in 55 of 60 cases.
 
-- **Yield is measured on a random sample of 120, not on the pool.** See `RESULTS.md` for the numbers, intervals and what is not established.
-- **Triviality.** Most instances change fewer than 20 lines. Many are good, a small semantic fix
-  under a large test. Some are a one-line default. A floor or a separate tier is a decision that
-  has not been made.
-- **Concentration.** C# candidates come from 3 repositories, Ruby from 7. A model can overfit to
-  one code base and look good, so a per-repository cap is probably needed.
-- **Flaky tests** are not yet detected: each side is run once.
-- **Contamination.** These fixes are public and recent. Whether a given model has seen them is
-  not measured here.
+## Licence
+
+The scripts are MIT. Titles and diffs belong to their authors and keep the licence of their project.
+Version 0.1, from November 2026, is in [archive/v0.1](archive/v0.1).

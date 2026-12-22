@@ -7,7 +7,7 @@ interesting number: a bug found once is a bug, a bug found in thirty code bases 
 trap), the languages, the providers the title names, how many of the fixes reproduced as
 benchmark instances, and whether llm-drift-lint has a rule for it.
 
-Usage: taxonomy.py <merge-log-data> <scored_snapshot.json> <pool_final.json> <out.md>
+Called by report.py.
 """
 from __future__ import annotations
 
@@ -52,10 +52,8 @@ PATTERN_RULE = {
 }
 
 
-def main() -> int:
-    root, snap_path, pool_path, out_path = sys.argv[1:5]
-    snap = json.load(open(snap_path))
-    outcome = {(r["repo"], r["number"]): r["outcome"] for r in json.load(open(pool_path))}
+def write(root: str, snap: list[dict], pool: dict, out_path: str) -> None:
+    outcome = {k: r["outcome"] for k, r in pool.items()}
     cats = collections.defaultdict(list)
     for r in snap:
         cats[classify.classify(classify.load(root, r["repo"], r["number"]))[0]].append(r)
@@ -80,9 +78,7 @@ def main() -> int:
     w("From the lines it adds and removes outside tests and docs: the vocabulary of each category "
       "is counted and the strongest wins. A fix whose title and changed lines name no provider, "
       "model, SDK or wire-format term is classified **Not provider-facing** instead of being forced "
-      "into a bucket. The first version of this taxonomy took the first regular expression that "
-      "matched the title and had a catch-all of 458; it also put fixes titled \"fail to parse\" under "
-      "errors whether or not an LLM was anywhere in the diff.")
+      "into a bucket.")
     w("")
     w("Measured on 60 fixes drawn at random and labelled by hand before the classifier saw them "
       "(rules were tuned on a separate 30; the 60 were scored once):")
@@ -119,20 +115,6 @@ def main() -> int:
       f"repositories that happen to call or wrap an LLM, in {len({r['repo'] for r in npf})} repositories. "
       f"{len(cats['Documentation'])} change documentation only.")
     w("")
-    old = {(p["repo"], p["number"]): p.get("category")
-           for p in json.load(open(f"{root}/data/pull_requests.json"))}
-    old_five = ("Streaming and tool calls", "Provider API compatibility", "Token usage and cost",
-                "Retired model defaults", "Errors, retries and limits")
-    old_in = [r for r in snap if old.get((r["repo"], r["number"])) in old_five]
-    flagged = {(r["repo"], r["number"]) for r in npf}
-    old_flagged = sum((r["repo"], r["number"]) in flagged for r in old_in)
-    w("An earlier version of this page, and the audit proposal built on it, said 58% of the fixes were "
-      "in the provider-facing layer. That counted the five categories assigned from the title. "
-      f"Of the {len(old_in)} fixes in them, {old_flagged} ({old_flagged / len(old_in):.0%}) are not "
-      "provider-facing when the diff is read, mostly from the errors category, whose title pattern "
-      "matched \"error\", \"fail\" and \"raise\" with no LLM in the change. Read the "
-      f"{in_layer / total:.0%} above instead.")
-    w("")
     w("Two categories are probably under-counted. **Errors, retries and limits** and **Parsing and "
       "validation** are small here because a fix that names a provider is drawn to **Provider API "
       "compatibility**; of the three hand-labelled errors fixes in the held-out 60, one was classified "
@@ -158,18 +140,14 @@ def main() -> int:
     w("")
     w(f"- The layer is not a Python problem. Of the {total:,} fixes, {langs['Python']} are in Python "
       f"repositories, {langs['Go']} in Go, {langs['TypeScript']} in TypeScript, {langs['C#']} in C# and "
-      f"{langs['Ruby']} in Ruby. Tooling that only reads Python covers a third of where these bugs live.")
-    w("- Provider API compatibility is the largest category by a margin: what a model accepts, what the "
-      "response contains, and how the two drift apart between releases. It is also where the "
-      "classifier is most likely to be reached for by a fix that belongs elsewhere.")
+      f"{langs['Ruby']} in Ruby. Tooling that only reads Python misses most of where these bugs live.")
+    big, runner_up = sorted(layer, key=lambda c: -len(cats[c]))[:2]
+    w(f"- The largest category is {big} ({len(cats[big])} fixes), followed by {runner_up} "
+      f"({len(cats[runner_up])}). Provider API compatibility covers what a model accepts and what the "
+      "response contains, and is where the classifier is most likely to put a fix that belongs elsewhere.")
     w("- Retired model defaults is the one category that is a calendar, not a coding mistake: it recurs "
       "on the providers' schedule, which is why the retirement feed exists as a separate project.")
     gaps = [c for c in layer if c not in COVERED]
     w(f"- No lint rule covers: {', '.join(gaps)}. A static model-id check cannot reach them.")
-    open(out_path, "w").write("\n".join(L) + "\n")
-    print(f"wrote {out_path} ({len(L)} lines)")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+    with open(out_path, "w") as f:
+        f.write("\n".join(L) + "\n")

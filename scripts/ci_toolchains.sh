@@ -11,7 +11,7 @@ sudo npm install -g --silent pnpm bun corepack --force
 wait
 ruby_bin=$(ls -d /opt/hostedtoolcache/Ruby/3.4*/x64/bin 2>/dev/null | tail -1 || true)
 [ -n "$ruby_bin" ] && echo "$ruby_bin" >> "$GITHUB_PATH"
-[ -n "${JAVA_HOME_21_X64:-}" ] && echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+[ -n "${JAVA_HOME_21_X64:-}" ] && { echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"; echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"; }
 work=/tmp/bench
 if [ -d /mnt ] && [ "$(df --output=avail /mnt | tail -1)" -gt "$(df --output=avail / | tail -1)" ]; then
   work=/mnt/bench
