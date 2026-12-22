@@ -3,7 +3,7 @@
  "corpus_commit": "76fca9e55378b531b58000ceb6cf535a6aa88480",
  "fixes_with_code": 4263,
  "usable": 3697,
- "attempted": 3520,
+ "attempted": 3697,
  "toolchain": {
   "go": "go version go1.26.11 linux/amd64",
   "uv": "uv 0.14.0 (x86_64-unknown-linux-gnu)",
@@ -17,8 +17,8 @@
   "dotnet": "11.0.100",
   "java": "openjdk 21.0.13.1 2026-11-17 LTS",
   "mvn": "Apache Maven 3.10.2 (61b8bc355f4c4325463c22aa9afe4e7811a290f8)",
-  "php": "PHP 8.3.6 (cli) (built: Nov 18 2026 23:42:07) (NTS)",
-  "elixir": "1.14.0",
+  "php": "PHP 8.4.28 (cli) (built: Nov 19 2026 20:03:32) (NTS)",
+  "elixir": "1.18.4",
   "os": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
   "cpus": "4",
   "harness": "2"

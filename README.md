@@ -10,10 +10,10 @@ _Updated 2026-12-22._
 
 |  |  |
 | --- | --- |
-| Runnable instances | **2,497** of 3,520 merged fixes attempted (71%) |
-| Provider-facing | 1,011 |
-| Repositories | 423 |
-| Languages | Go 840, Python 767, TypeScript 511, C# 131, Ruby 85, Java 66, Rust 43, PHP 33, Kotlin 13, Elixir 8 |
+| Runnable instances | **2,926** of 3,697 merged fixes attempted (79%) |
+| Provider-facing | 1,189 |
+| Repositories | 477 |
+| Languages | Python 987, Go 865, TypeScript 581, Ruby 138, C# 137, Java 77, PHP 66, Rust 49, Kotlin 13, Elixir 13 |
 
 <!-- /figures -->
 
