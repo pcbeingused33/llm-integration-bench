@@ -15,6 +15,14 @@ _Updated 2026-12-22._
 | Repositories | 477 |
 | Languages | Python 987, Go 865, TypeScript 581, Ruby 138, C# 137, Java 77, PHP 66, Rust 49, Kotlin 13, Elixir 13 |
 
+Models on 98 provider-facing bugs merged since 1 December 2026, reading and editing only, one attempt:
+
+| Model | Resolved | Rate | 95% interval | Mean cost per bug |
+| --- | --- | --- | --- | --- |
+| `claude-sonnet-5-6` | 97 of 98 | 99% | 94% to 100% | $0.12 |
+| `claude-opus-5-6` | 95 of 98 | 97% | 91% to 99% | $0.27 |
+| `claude-haiku-5-5` | 91 of 98 | 93% | 86% to 96% | $0.01 |
+
 <!-- /figures -->
 
 The full tables are in [RESULTS.md](RESULTS.md), and the kinds of bug and how often each recurs in
@@ -72,6 +80,8 @@ run. The jobs that run third-party code have no secrets and cannot write to this
   it does not prove that the behaviour is the best one, although a maintainer accepted it.
 - **Mostly small.** Many fixes change fewer than 20 lines.
 - **Public.** A model trained after a fix was merged may have seen it.
+- **The model evaluation is close to its ceiling.** With the failing tests in view, nearly every sampled
+  bug is repaired, so it does not rank the models. [RESULTS.md](RESULTS.md#models) says how to read it.
 - **Not all of it is about language models.** Projects that use a model also have ordinary bugs. Those are
   kept and marked `"provider_facing": false`; the split is made by a classifier that agrees with hand
   labels in 55 of 60 cases.
