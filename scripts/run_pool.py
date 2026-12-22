@@ -12,6 +12,7 @@
 Usage:
   run_pool.py <merge-log-data> <scored.json> <workdir> <results.jsonl> [options]
     --langs Go,Python          repository languages to include (default: all)
+    --repos a/b,c/d            only these repositories
     --known FILE               results file whose instances are not run again
     --redo OUTCOME,...         ...except those with one of these outcomes
     --only FILE                run just the instances in this JSON list ({repo, number} each)
@@ -101,6 +102,8 @@ def select(a):
     rows = [r for r in json.load(open(a.scored)) if r["verdict"] in ("candidate", "maybe")]
     if a.langs:
         rows = [r for r in rows if r["lang"] in a.langs.split(",")]
+    if a.repos:
+        rows = [r for r in rows if r["repo"] in a.repos.split(",")]
     if a.only:
         wanted = {(r["repo"], r["number"]) for r in json.load(open(a.only))}
         rows = [r for r in rows if (r["repo"], r["number"]) in wanted]
@@ -128,7 +131,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     for name in ("root", "scored", "workdir", "results"):
         ap.add_argument(name)
-    for name in ("--langs", "--known", "--redo", "--only", "--shard"):
+    for name in ("--langs", "--repos", "--known", "--redo", "--only", "--shard"):
         ap.add_argument(name, default="")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--seed", type=int, default=7)

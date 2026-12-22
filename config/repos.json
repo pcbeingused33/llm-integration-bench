@@ -1,0 +1,4 @@
+{
+ "heymrun/heym": {"env": {"ENCRYPTION_KEY": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "SECRET_KEY": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}},
+ "rhesis-ai/rhesis": {"package": {"tests/sdk": "sdk", "tests/backend": "apps/backend"}}
+}

@@ -81,6 +81,32 @@ class Parsers(unittest.TestCase):
         self.assertEqual(got["tests"], {"FooTest::a": "pass", "FooTest::b": "fail"})
 
 
+    def test_tap(self):
+        got = runners.parse_tap("TAP version 13\nok 1 - a\nnot ok 2 - b\n  ---\n  message: bad\nok 3 - c # SKIP\n1..3\n")
+        self.assertEqual(got["tests"], {"tap::a": "pass", "tap::b": "fail", "tap::c # SKIP": "skip"})
+        self.assertIn("message: bad", got["why"])
+        self.assertTrue(runners.parse_tap("Error: cannot find module")["errored"])
+
+    def test_reason_finds_the_buried_line(self):
+        out = "[INFO] x\n[ERROR] COMPILATION ERROR :\n[ERROR] A.java:[3,1] cannot find symbol\n[ERROR] \n[INFO] end\n"
+        self.assertEqual(runners.reason("maven", out), "COMPILATION ERROR : | A.java:[3,1] cannot find symbol")
+        out = "x\n* What went wrong:\nExecution failed for task ':test'.\n> No tests found\n\n* Try:\n> Run\n"
+        self.assertIn("No tests found", runners.reason("gradle", out))
+
+
+class PoetryLock(unittest.TestCase):
+    def test_locked_versions_become_constraints(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "pyproject.toml").write_text('[tool.poetry]\nname = "x"\n[tool.poetry.extras]\nweb = ["flask"]\n')
+            self.assertEqual(runners.poetry_lock(str(d), str(d)), (None, []))
+            (d / "poetry.lock").write_text('[[package]]\nname = "flask"\nversion = "3.0.0"\ndescription = ""\n\n'
+                                           '[[package]]\nname = "np"\nversion = "1"\n\n[[package]]\nname = "np"\nversion = "2"\n')
+            path, extras = runners.poetry_lock(str(d), str(d))
+            self.assertEqual(extras, ["web"])
+            self.assertEqual(Path(path).read_text(), "flask==3.0.0\n")  # two versions of np: left free
+
+
 class MergeResults(unittest.TestCase):
     def test_a_shard_cannot_add_instances_fields_or_paths(self):
         with tempfile.TemporaryDirectory() as d:

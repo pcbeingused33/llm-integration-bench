@@ -189,6 +189,15 @@ def parse_mocha(out):
     return evidence(tests, False, why)
 
 
+def parse_tap(out):
+    tests, why = {}, ""
+    for ok, name in re.findall(r"^(ok|not ok) \d+ - (.+)$", out, re.M):
+        skip = re.search(r" # (SKIP|TODO)\b", name, re.I)
+        tests[f"tap::{name}"] = "skip" if skip else "pass" if ok == "ok" else "fail"
+    mo = re.search(r"^not ok .*(?:\n.*){0,8}", out, re.M)
+    return evidence(tests, not tests, mo.group(0) if mo else "" if tests else out[-400:])
+
+
 RUST = re.compile(r"^test (.+?)(?: - should panic)? \.\.\. (ok|FAILED|ignored)", re.M)
 
 
@@ -312,6 +321,9 @@ PLUGINS = ["pytest", "pytest-asyncio", "pytest-xdist", "pytest-cov", "pytest-rer
            "pytest-mock", "pytest-timeout"]
 
 
+REQUIREMENTS = ["requirements*.txt", "requirements/*.txt", "src/requirements*.txt"]
+
+
 def uv_for(dest, pkg, cache):
     """The uv a project insists on, if it pins one (`required-version`). uv refuses to run under
     another version, so a matching one is installed once into the shared cache."""
@@ -345,17 +357,40 @@ def poetry_dev(pyproject):
             if n != "python" and not (isinstance(v, dict) and ("path" in v or "git" in v))]
 
 
-def setup_python(dest, tests, cache):
+def poetry_lock(pkg_abs, dest):
+    """For a project locked with poetry: (constraints file with the locked versions, its extras).
+    uv does not read that lock, and the newest release of everything is not what the project ran."""
+    lock = read(os.path.join(pkg_abs, "poetry.lock"))
+    if not lock or os.path.exists(os.path.join(pkg_abs, "uv.lock")):
+        return None, []
+    pins = re.findall(r'^\[\[package\]\]\nname = "([^"]+)"\nversion = "([^"]+)"', lock, re.M)
+    path = os.path.join(dest, ".bench-constraints.txt")
+    names = [n for n, _ in pins]
+    with open(path, "w") as f:
+        f.writelines(f"{n}=={v}\n" for n, v in pins if names.count(n) == 1)
+    try:
+        import tomllib
+        conf = tomllib.loads(read(os.path.join(pkg_abs, "pyproject.toml")))
+    except (ImportError, ValueError):
+        return path, []
+    extras = {**((conf.get("tool") or {}).get("poetry") or {}).get("extras", {}),
+              **(conf.get("project") or {}).get("optional-dependencies", {})}
+    return path, sorted(extras)
+
+
+def setup_python(dest, tests, cache, package=None):
     """`uv sync` from the package that owns the test, from the most complete install to the
     barest; then the pip-style install; then plain requirements files for projects that are not
     packages at all. Dev requirements declared outside pyproject are added on top."""
     first = tests[0]
     pkg = nearest(dest, os.path.dirname(first), ["pyproject.toml", "setup.py", "setup.cfg"])
-    req_dir = nearest(dest, os.path.dirname(first), ["requirements*.txt", "requirements/*.txt"])
-    if pkg is None and req_dir is None:
+    req_dir = nearest(dest, os.path.dirname(first), REQUIREMENTS)
+    if pkg is None and req_dir is None and package is None:
         return False, "neither a Python package nor a requirements file above the test", None
     if pkg is None or (req_dir is not None and len(req_dir) > len(pkg)):
         pkg = req_dir
+    if package is not None:
+        pkg = req_dir = package
     pkg_abs = os.path.join(dest, pkg)
     uv = uv_for(dest, pkg, cache)
     venv = os.path.join(dest, ".venv")
@@ -363,8 +398,16 @@ def setup_python(dest, tests, cache):
     env = {"UV_CACHE_DIR": cache, "UV_LINK_MODE": "hardlink", "UV_PROJECT_ENVIRONMENT": venv,
            "UV_TORCH_BACKEND": "cpu"}
     logs, synced, path = [], False, []
+    # A version computed from git tags comes out as 0.1.dev on a shallow clone, and then a
+    # dependency that needs a recent release of this same package cannot be satisfied.
+    if re.search(r"setuptools[_-]scm|hatch-vcs|versioningit|dynamic-versioning",
+                 read(os.path.join(pkg_abs, "pyproject.toml")) + read(os.path.join(pkg_abs, "setup.py"))):
+        env.update(SETUPTOOLS_SCM_PRETEND_VERSION="999.0.0", UV_DYNAMIC_VERSIONING_BYPASS="999.0.0")
 
-    if os.path.exists(os.path.join(pkg_abs, "pyproject.toml")):
+    constraints, extras = poetry_lock(pkg_abs, dest)
+    if constraints:
+        env["UV_CONSTRAINT"] = constraints
+    elif os.path.exists(os.path.join(pkg_abs, "pyproject.toml")):
         full = ["--all-extras", "--all-groups"]
         for extra in (full + ["--python", "3.12"], full, ["--all-groups"], [],
                       ["--all-groups", "--no-install-project"]):
@@ -379,7 +422,7 @@ def setup_python(dest, tests, cache):
         shutil.rmtree(venv, ignore_errors=True)
         run([uv, "venv", "-q", "--python", "3.12", venv], cwd=dest, timeout=300, env=env)
         if any(os.path.exists(os.path.join(pkg_abs, f)) for f in ("pyproject.toml", "setup.py", "setup.cfg")):
-            for spec in (".[dev,test]", ".[dev]", ".[test]", "."):
+            for spec in ([f".[{','.join(extras)}]"] if extras else []) + [".[dev,test]", ".[dev]", ".[test]", "."]:
                 rc, out = run([uv, "pip", "install", "-q", "-e", spec, "--python", py],
                               cwd=pkg_abs, timeout=SETUP_T, env=env)
                 logs.append(out[-500:])
@@ -387,8 +430,7 @@ def setup_python(dest, tests, cache):
                     synced = True
                     break
     # requirements files: all of them when they are the only declaration, the dev/test ones otherwise
-    reqs = sorted(glob.glob(os.path.join(glob.escape(os.path.join(dest, req_dir or "")), "requirements*.txt"))
-                  + glob.glob(os.path.join(glob.escape(os.path.join(dest, req_dir or "")), "requirements", "*.txt")))
+    reqs = sorted(p for g in REQUIREMENTS for p in glob.glob(os.path.join(glob.escape(os.path.join(dest, req_dir or "")), g)))
     if synced:
         reqs = [r for r in reqs if re.search(r"dev|test", os.path.basename(r))]
     for r in reqs[:6]:
@@ -519,6 +561,8 @@ def setup_node(dest, tests, cache):
             kind = "bun"
         elif "mocha" in pj:
             kind = "mocha"
+        elif '"ava"' in pj:
+            kind = "ava"
         elif pkgdir == root or not pkgdir:
             return False, f"unsupported test runner; scripts.test = {script!r}", None
         else:
@@ -533,6 +577,7 @@ def setup_node(dest, tests, cache):
         "node": (["npx", "-y", "tsx"] if ts else ["node"])
                 + ["--test", "--test-reporter=junit", f"--test-reporter-destination={res}"],
         "mocha": ["npx", "-y", "mocha", "--reporter", "json", "--exit"],
+        "ava": ["npx", "-y", "ava", "--tap"],
     }[kind] + (["./" + p for p in rel] if kind == "bun" else rel)
     # Builds, cheapest first. The package that owns the test needs its workspace dependencies
     # built, not the whole monorepo; the root build is the fallback.
@@ -565,7 +610,11 @@ def setup_rust(dest, tests, cache):
         for d in direct:
             argv += ["--test", d]
     # Compile once with the long limit, so that the timed test run only has to link and run.
-    run(argv + ["--no-run"], cwd=os.path.join(dest, crate), timeout=1800, env=env)
+    _, out = run(argv + ["--no-run"], cwd=os.path.join(dest, crate), timeout=1800, env=env)
+    wanted = sorted({f for g in re.findall(r"requires the features: (.+)", out) for f in re.findall(r"`([\w./-]+)`", g)})
+    if wanted:
+        argv[2:2] = ["--features", ",".join(wanted)]
+        run(argv + ["--no-run"], cwd=os.path.join(dest, crate), timeout=1800, env=env)
     return True, "", Runner("cargo test", argv, env, cwd=crate)
 
 
@@ -606,10 +655,18 @@ def setup_dotnet(dest, tests, cache):
     proj = os.path.basename(glob.glob(os.path.join(glob.escape(os.path.join(dest, proj_dir)), "*.csproj"))[0])
     env = {"NUGET_PACKAGES": cache, "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1",
            "DOTNET_ROLL_FORWARD": "Major", "TreatWarningsAsErrors": "false"}
-    # global.json pins one SDK build; any newer one builds these projects
+    # global.json pins one SDK build; any newer one builds these projects. The rest of the file
+    # (msbuild-sdks) says where the project's own build tools come from, and stays.
     gj = os.path.join(dest, nearest(dest, proj_dir, ["global.json"]) or "", "global.json")
     if os.path.exists(gj):
+        try:
+            conf = json.loads(re.sub(r"^\s*//.*$", "", read(gj), flags=re.M))
+        except ValueError:
+            conf = {}
+        conf = {k: v for k, v in conf.items() if k not in ("sdk", "tools")}
         os.remove(gj)
+        if conf:
+            json.dump(conf, open(gj, "w"))
     text = read(os.path.join(dest, proj_dir, proj))
     frameworks = re.findall(r"net(\d+)\.0\b", " ".join(re.findall(r"<TargetFrameworks?>(.*?)<", text, re.S)))
     fw = ["-f", f"net{max(map(int, frameworks))}.0"] if frameworks else []
@@ -632,6 +689,7 @@ def setup_jvm(dest, tests, cache):
     if mod is None:
         return False, "no pom.xml or build.gradle above the test file", None
     names = sorted({os.path.splitext(os.path.basename(t))[0] for t in tests})
+    names = [n for n in names if re.search(r"Tests?$|TestCase$|IT$|Spec$|^Test", n)] or names
     if os.path.exists(os.path.join(dest, mod, "pom.xml")):
         root = mod
         while root and os.path.exists(os.path.join(dest, os.path.dirname(root), "pom.xml")):
@@ -664,8 +722,13 @@ def setup_php(dest, tests, cache):
         return False, "no composer.json above the test file", None
     env = {"COMPOSER_CACHE_DIR": cache, "COMPOSER_NO_INTERACTION": "1", "COMPOSER_NO_AUDIT": "1",
            "COMPOSER_PROCESS_TIMEOUT": "900"}
-    rc, out = run(["composer", "install", "--no-progress", "--no-scripts", "--ignore-platform-reqs"],
-                  cwd=os.path.join(dest, root), timeout=SETUP_T, env=env)
+    install = ["composer", "install", "--no-progress", "--no-scripts", "--ignore-platform-reqs"]
+    rc, out = run(install, cwd=os.path.join(dest, root), timeout=SETUP_T, env=env)
+    # a plugin that depends on the project itself: the shallow clone has no tag to take the version from
+    mo = re.search(r"requires? \S+/\S+ \^?v?(\d+\.\d+\.\d+)\S* -> .*is the root package", " ".join(out.split()))
+    if rc != 0 and mo:
+        env["COMPOSER_ROOT_VERSION"] = mo.group(1)
+        rc, out = run(install, cwd=os.path.join(dest, root), timeout=SETUP_T, env=env)
     if rc != 0:
         return False, out[-900:], None
     run(["composer", "dump-autoload"], cwd=os.path.join(dest, root), timeout=300, env=env)
@@ -771,7 +834,7 @@ def execute(r, dest):
     ev = {
         "go test": lambda: parse_go(out), "vitest": lambda: parse_js_json(r.out),
         "jest": lambda: parse_js_json(r.out), "bun": lambda: parse_junit(files),
-        "node": lambda: parse_junit(files), "mocha": lambda: parse_mocha(out),
+        "node": lambda: parse_junit(files), "mocha": lambda: parse_mocha(out), "ava": lambda: parse_tap(out),
         "cargo test": lambda: parse_cargo(out), "rspec": lambda: parse_rspec(r.out),
         "minitest": lambda: parse_minitest(out), "dotnet test": lambda: parse_trx(files),
         "maven": lambda: parse_junit(files), "gradle": lambda: parse_junit(files),
@@ -779,8 +842,19 @@ def execute(r, dest):
         "simple-phpunit": lambda: parse_junit(files), "mix test": lambda: parse_mix(out),
     }[r.kind]()
     if not ev["why"] and rc != 0:
-        ev["why"] = " ".join(out[-400:].split())
+        ev["why"] = " ".join(reason(r.kind, out)[:400].split())
     return rc, ev, out[-900:]
+
+
+def reason(kind, out):
+    """The lines of a failed build that say what happened, which Maven and Gradle bury."""
+    if kind == "maven":
+        said = [x[8:] for x in out.splitlines() if x.startswith("[ERROR] ") and len(x) > 12]
+        return " | ".join(said[:5]) or out[-400:]
+    if kind == "gradle":
+        mo = re.search(r"(?:^.*error: .*\n)|\* What went wrong:\n(?:.*\n){1,5}", out, re.M)
+        return mo.group(0) if mo else out[-400:]
+    return out[-400:]
 
 
 def command(r):

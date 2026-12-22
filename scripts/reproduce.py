@@ -364,6 +364,8 @@ class Instance:
         rc, _ = run(["git", "checkout", "-q", "-f", base], cwd=self.dest)
         if rc != 0:
             raise Stop("NO_FIX_COMMIT", "base commit not checkoutable (shallow)")
+        if os.path.exists(os.path.join(self.dest, ".gitmodules")):
+            run(["git", "submodule", "update", "-q", "--init", "--depth", "1"], cwd=self.dest, timeout=CLONE_T)
         ok, err = apply_patch(self.dest, self.test_patch, "test")
         if not ok:
             raise Stop("APPLY_FAIL", "test patch: " + err[-400:])
@@ -375,11 +377,19 @@ class Instance:
             raise Stop("NO_RUNNER", f"no runner for test files of type {exts}")
         lang, setup, tests = picked
         self.rec.update(runner_lang=lang, tests_run=tests)
-        ok, log, runner = setup(self.dest, tests, self.caches[lang])
+        # config/repos.json covers what cannot be inferred: `env`, the `package` that a test belongs
+        # to when it does not sit inside it, and commands to run `after` the install
+        more = {}
+        if lang == "Python":
+            more = {"package": d for prefix, d in (self.config.get("package") or {}).items()
+                    if tests[0].startswith(prefix)}
+        ok, log, runner = setup(self.dest, tests, self.caches[lang], **more)
         if not ok or runner is None:
             raise Stop("NO_RUNNER" if "unsupported test runner" in (log or "") else "SETUP_FAIL", (log or "")[-600:])
         runner.env.update(self.config.get("env") or {})
         self.runner, self.built_with = runner, None
+        for argv in self.config.get("after") or []:
+            run(argv, cwd=self.dest, timeout=BUILD_T, env=runner.env)
         self.rec.update(runner=runner.kind, cmd=runners.command(runner))
 
     def build(self, cwd, argv):
