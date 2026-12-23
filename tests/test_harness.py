@@ -169,6 +169,31 @@ class Parsers(unittest.TestCase):
             self.assertTrue(runners.adapt(r, out, d))
             self.assertFalse(runners.adapt(r, out, d))
 
+    def test_playwright_results_and_its_browser(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "r.json"
+            spec = lambda title, ok, status: {"title": title, "ok": ok, "tests": [{"results": [{"status": status, "error": {"message": "no"}}]}]}
+            f.write_text(json.dumps({"suites": [{"title": "a.spec.ts", "specs": [spec("one", True, "passed")],
+                                                 "suites": [{"title": "s", "specs": [spec("two", False, "failed"), spec("three", True, "skipped")]}]}]}))
+            got = runners.parse_playwright(str(f))
+            self.assertEqual(got["tests"], {"a.spec.ts::one": "pass", "a.spec.ts::s::two": "fail", "a.spec.ts::s::three": "skip"})
+            f.write_text('{"suites": [], "errors": [{"message": "boom"}]}')
+            self.assertTrue(runners.parse_playwright(str(f))["errored"])
+
+    def test_adapt_uses_the_android_test_task(self):
+        r = runners.Runner("gradle", ["sh", "gradlew", ":lib:test", "--tests", "*A"])
+        out = "Problem configuring task :lib:test from command line.\n> Unknown command-line option '--tests'."
+        self.assertTrue(runners.adapt(r, out))
+        self.assertEqual(r.argv[2], ":lib:testDebugUnitTest")
+        self.assertFalse(runners.adapt(r, out))
+
+    def test_unittest_files_without_an_underscore(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "test").mkdir()
+            (Path(d) / "test/testann.py").write_text("class T:\n    def testOne(self): pass\n")
+            (Path(d) / "test/testdata.py").write_text("X = 1\n")
+            self.assertEqual(runners.pick_tests(d, ["test/testann.py", "test/testdata.py"])[2], ["test/testann.py"])
+
     def test_a_file_that_does_not_load_is_not_a_failed_test(self):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "r.xml"

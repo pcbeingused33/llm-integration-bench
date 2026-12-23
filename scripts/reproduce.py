@@ -388,6 +388,12 @@ class Instance:
             more = {"package": d for prefix, d in (self.config.get("package") or {}).items()
                     if tests[0].startswith(prefix)}
             more["asof"] = self.merged_at
+        # rustup installs the toolchain a project pins on first use, and two workers at it break each other
+        _, pins = run(["git", "ls-files", "rust-toolchain", "rust-toolchain.toml", "*/rust-toolchain", "*/rust-toolchain.toml"], cwd=self.dest)
+        for pin in pins.split()[:3] if shutil.which("rustup") else []:
+            with runners.locked(os.path.join(tempfile.gettempdir(), "bench-rustup")):
+                run(["rustup", "show"], cwd=os.path.dirname(os.path.join(self.dest, pin)), timeout=600)
+                run(["rustc", "--version"], cwd=os.path.dirname(os.path.join(self.dest, pin)), timeout=600)
         extra = {k: v.replace("{repo}", self.dest) for k, v in (self.config.get("env") or {}).items()}
         saved = {k: os.environ.get(k) for k in extra}
         os.environ.update(extra)
