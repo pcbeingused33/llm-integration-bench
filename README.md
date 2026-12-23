@@ -10,10 +10,10 @@ _Updated 2026-12-22._
 
 |  |  |
 | --- | --- |
-| Runnable instances | **2,926** of 3,697 merged fixes attempted (79%) |
-| Provider-facing | 1,189 |
-| Repositories | 477 |
-| Languages | Python 987, Go 865, TypeScript 581, Ruby 138, C# 137, Java 77, PHP 66, Rust 49, Kotlin 13, Elixir 13 |
+| Runnable instances | **3,214** of 3,879 merged fixes attempted (83%) |
+| Provider-facing | 1,229 |
+| Repositories | 520 |
+| Languages | Python 1,063, Go 933, TypeScript 668, Ruby 152, C# 152, Java 89, PHP 79, Rust 50, Kotlin 14, Elixir 14 |
 
 Models on 98 provider-facing bugs merged since 1 December 2026, reading and editing only, one attempt:
 
@@ -82,6 +82,9 @@ run. The jobs that run third-party code have no secrets and cannot write to this
 - **Public.** A model trained after a fix was merged may have seen it.
 - **The model evaluation is close to its ceiling.** With the failing tests in view, nearly every sampled
   bug is repaired, so it does not rank the models. [RESULTS.md](RESULTS.md#models) says how to read it.
+- **Environments age.** Dependencies are installed when an instance runs, so a package withdrawn from its
+  registry can stop one that used to work. It has happened to `opengeos/geoai`, whose installation needs
+  `overturemaps`.
 - **Not all of it is about language models.** Projects that use a model also have ordinary bugs. Those are
   kept and marked `"provider_facing": false`; the split is made by a classifier that agrees with hand
   labels in 55 of 60 cases.

@@ -108,6 +108,111 @@ class Parsers(unittest.TestCase):
         self.assertFalse(runners.adapt(r, out))
 
 
+    def test_adapt_tries_the_other_vitest_configs_in_turn(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("vitest.config.ts", "vitest.e2e.config.ts", "vitest.browser.config.ts"):
+                (Path(d) / name).write_text("")
+            r = runners.Runner("vitest", ["npx", "-y", "vitest", "run", "--reporter=json", "src/e2e/a.test.ts"])
+            out = "No test files found, exiting with code 1\n"
+            self.assertTrue(runners.adapt(r, out, d))
+            self.assertEqual(r.argv[4], "--config=vitest.e2e.config.ts")
+            self.assertTrue(runners.adapt(r, out, d))
+            self.assertEqual(r.argv[4], "--config=vitest.browser.config.ts")
+            self.assertFalse(runners.adapt(r, out, d))
+            self.assertEqual(sum(x.startswith("--config") for x in r.argv), 1)
+
+    def test_adapt_picks_an_older_jdk_once_per_version(self):
+        r = runners.Runner("gradle", ["sh", "gradlew", "test"])
+        with unittest.mock.patch.dict("os.environ", {"JAVA_HOME_17_X64": "/17", "JAVA_HOME_11_X64": "/11"}):
+            out = "BUG! Unsupported class file major version 65"
+            self.assertTrue(runners.adapt(r, out))
+            self.assertEqual(r.env["JAVA_HOME"], "/17")
+            self.assertTrue(runners.adapt(r, out.replace("65", "61")))
+            self.assertEqual(r.env["JAVA_HOME"], "/11")
+            self.assertFalse(runners.adapt(r, out))
+
+    def test_mocha_options_come_from_the_projects_script(self):
+        flags, env = runners.mocha_options({"build": "tsc", "test": "A_CA=./ca.pem TS_FILES=true mocha -r ts-node/register 'test/**/*.ts'"})
+        self.assertEqual(flags, ["-r", "ts-node/register"])
+        self.assertEqual(env, {"A_CA": "./ca.pem", "TS_FILES": "true"})
+        self.assertEqual(runners.mocha_options({"test": "karma start"}), ([], {}))
+
+    def test_pytest_reason_is_the_end_of_the_traceback(self):
+        out = "ImportError while loading conftest 'c.py'.\nc.py:1: in <module>\nE   ImportError: libfoo.so is missing\n"
+        self.assertIn("libfoo.so is missing", runners.reason("pytest", out))
+
+    def test_what_counts_as_a_test_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            files = {"src/utils.test.ts": "", "src/utils.ts": "", "test/helpers.js": "", "test/test_mata.rb": "", "test/test_helper.rb": "",
+                     "tests/Unit/ATestCase.php": "<?php\n    public function testA() {}\n", "tests/TestCase.php": "<?php abstract class TestCase {}\n",
+                     "e2e/a.spec.ts": "import { test } from '@playwright/test'\n"}
+            for name, text in files.items():
+                (Path(d) / name).parent.mkdir(parents=True, exist_ok=True)
+                (Path(d) / name).write_text(text)
+            pick = lambda *names: (runners.pick_tests(d, names) or [None] * 3)[2]
+            self.assertEqual(pick("src/utils.ts", "test/helpers.js", "e2e/a.spec.ts", "src/utils.test.ts"), ["src/utils.test.ts"])
+            self.assertEqual(pick("e2e/a.spec.ts"), ["e2e/a.spec.ts"])
+            self.assertEqual(pick("test/test_helper.rb", "test/test_mata.rb"), ["test/test_mata.rb"])
+            self.assertEqual(pick("tests/TestCase.php", "tests/Unit/ATestCase.php"), ["tests/Unit/ATestCase.php"])
+
+    def test_the_database_server_a_rails_app_wants(self):
+        lock = "GEM\n  specs:\n    mysql2 (0.5.6)\n"
+        self.assertEqual(runners.rails_adapter("# postgres works too\nadapter: mysql2\nencoding: utf8mb4", lock), "mysql2")
+        self.assertEqual(runners.rails_adapter("adapter: postgresql", "GEM\n  specs:\n    pg (1.5)\n"), "postgresql")
+        self.assertEqual(runners.rails_adapter("adapter: <%= ENV['X'] || 'trilogy' %>", ""), "trilogy")
+        self.assertEqual(runners.rails_adapter("adapter: sqlite3", ""), "")
+
+    def test_npm_peers_are_added_when_one_is_missing(self):
+        r = runners.Runner("vitest", ["npx", "-y", "vitest", "run"], peers=["", ["true"]])
+        out = "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'vite' imported from /x/cli.js"
+        with tempfile.TemporaryDirectory() as d:
+            self.assertTrue(runners.adapt(r, out, d))
+            self.assertFalse(runners.adapt(r, out, d))
+
+    def test_playwright_results_and_its_browser(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "r.json"
+            spec = lambda title, ok, status: {"title": title, "ok": ok, "tests": [{"results": [{"status": status, "error": {"message": "no"}}]}]}
+            f.write_text(json.dumps({"suites": [{"title": "a.spec.ts", "specs": [spec("one", True, "passed")],
+                                                 "suites": [{"title": "s", "specs": [spec("two", False, "failed"), spec("three", True, "skipped")]}]}]}))
+            got = runners.parse_playwright(str(f))
+            self.assertEqual(got["tests"], {"a.spec.ts::one": "pass", "a.spec.ts::s::two": "fail", "a.spec.ts::s::three": "skip"})
+            f.write_text('{"suites": [], "errors": [{"message": "boom"}]}')
+            self.assertTrue(runners.parse_playwright(str(f))["errored"])
+
+    def test_adapt_uses_the_android_test_task(self):
+        r = runners.Runner("gradle", ["sh", "gradlew", ":lib:test", "--tests", "*A"])
+        out = "Problem configuring task :lib:test from command line.\n> Unknown command-line option '--tests'."
+        self.assertTrue(runners.adapt(r, out))
+        self.assertEqual(r.argv[2], ":lib:testDebugUnitTest")
+        self.assertFalse(runners.adapt(r, out))
+
+    def test_unittest_files_without_an_underscore(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "test").mkdir()
+            (Path(d) / "test/testann.py").write_text("class T:\n    def testOne(self): pass\n")
+            (Path(d) / "test/testdata.py").write_text("X = 1\n")
+            self.assertEqual(runners.pick_tests(d, ["test/testann.py", "test/testdata.py"])[2], ["test/testann.py"])
+
+    def test_adapt_runs_a_renamed_gradle_project_from_its_directory(self):
+        r = runners.Runner("gradle", ["sh", "gradlew", "--continue", ":a:b:test", "--tests", "*A"])
+        out = "Cannot locate tasks that match ':a:b:test' as project 'a' not found in root project 'x'."
+        self.assertTrue(runners.adapt(r, out))
+        self.assertEqual(r.argv[2:6], ["--continue", "-p", "a/b", "test"])
+        self.assertFalse(runners.adapt(r, out))
+
+    def test_adapt_takes_the_go_a_module_requires(self):
+        r = runners.Runner("go test", ["go", "test"])
+        out = "go: example.com/x@v1 requires go >= 1.27.4 (running go 1.27.3)"
+        self.assertTrue(runners.adapt(r, out))
+        self.assertEqual(r.env["GOTOOLCHAIN"], "go1.27.4")
+        self.assertFalse(runners.adapt(r, out))
+
+    def test_the_library_sqlalchemy_asks_for_can_be_installed(self):
+        mo = runners.SAID_MISSING.search("ValueError: ensure the Python 'greenlet' library is installed. In order to")
+        self.assertEqual(mo.group(3), "greenlet")
+        self.assertIn(mo.group(3), runners.HEALABLE)
+
     def test_a_file_that_does_not_load_is_not_a_failed_test(self):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "r.xml"

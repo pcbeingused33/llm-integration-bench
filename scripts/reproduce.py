@@ -39,7 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import runners  # noqa: E402
 from runners import BUILD_T, CLONE_T, run  # noqa: E402
 
-HARNESS = 2
+HARNESS = 3
 REPOS_CONFIG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "repos.json")
 
 
@@ -388,6 +388,12 @@ class Instance:
             more = {"package": d for prefix, d in (self.config.get("package") or {}).items()
                     if tests[0].startswith(prefix)}
             more["asof"] = self.merged_at
+        # rustup installs the toolchain a project pins on first use, and two workers at it break each other
+        _, pins = run(["git", "ls-files", "rust-toolchain", "rust-toolchain.toml", "*/rust-toolchain", "*/rust-toolchain.toml"], cwd=self.dest)
+        for pin in pins.split()[:3] if shutil.which("rustup") else []:
+            with runners.locked(os.path.join(tempfile.gettempdir(), "bench-rustup")):
+                run(["rustup", "show"], cwd=os.path.dirname(os.path.join(self.dest, pin)), timeout=600)
+                run(["rustc", "--version"], cwd=os.path.dirname(os.path.join(self.dest, pin)), timeout=600)
         extra = {k: v.replace("{repo}", self.dest) for k, v in (self.config.get("env") or {}).items()}
         saved = {k: os.environ.get(k) for k in extra}
         os.environ.update(extra)
@@ -401,7 +407,12 @@ class Instance:
         runner.env.update(extra)
         self.runner, self.built_with = runner, None
         for argv in self.config.get("after") or []:
-            run(argv, cwd=self.dest, timeout=BUILD_T, env=runner.env)
+            run(argv, cwd=self.dest, timeout=2400, env=runner.env)
+        # `run_in`: tests of one package that only another one's configuration can run
+        for prefix, where in (self.config.get("run_in") or {}).items():
+            if tests[0].startswith(prefix):
+                moved = {os.path.relpath(t, runner.cwd or "."): os.path.relpath(t, where) for t in tests}
+                runner.argv, runner.cwd = [moved.get(a, a) for a in runner.argv], where
         self.rec.update(runner=runner.kind, cmd=runners.command(runner))
 
     def build(self, cwd, argv):
@@ -423,7 +434,8 @@ class Instance:
                     self.built_with = b
                     self.rec["build"] = " ".join(b[1])
                     rc, ev, tail = runners.execute(self.runner, self.dest)
-                    break
+                    if ev is None or ev["tests"]:
+                        break
         if ev is None:
             raise Stop("TIMEOUT", f"{what} timed out")
         ev["rc"], ev["tail"] = rc, tail
@@ -461,6 +473,10 @@ def one(inst, root, workdir, caches):
     rec = dict(repo=inst["repo"], number=inst["number"], lang=inst["lang"], title=inst["title"],
                url=inst.get("url"), harness=HARNESS, outcome=None, detail="")
     t0, it = time.time(), None
+    logs = os.environ.get("BENCH_LOGS")
+    if logs:
+        os.makedirs(logs, exist_ok=True)
+        runners.LOG = os.path.join(logs, inst["repo"].replace("/", "__") + f"-{inst['number']}.log")
     try:
         it = Instance(inst, root, workdir, caches, rec)
         it.setup()
@@ -497,4 +513,6 @@ def one(inst, root, workdir, caches):
         shutil.rmtree(os.path.join(workdir, inst["repo"].replace("/", "__") + f"-{inst['number']}"),
                       ignore_errors=True)
         rec["seconds"] = round(time.time() - t0, 1)
+        if runners.LOG and rec["outcome"] == "REPRODUCED" and os.path.exists(runners.LOG):
+            os.remove(runners.LOG)
     return rec

@@ -1,9 +1,9 @@
 {
  "date": "2026-12-22",
- "corpus_commit": "76fca9e55378b531b58000ceb6cf535a6aa88480",
- "fixes_with_code": 4263,
- "usable": 3697,
- "attempted": 3697,
+ "corpus_commit": "667f4d120e443b1c5c2668fa39a05e7d44a7b440",
+ "fixes_with_code": 4518,
+ "usable": 3933,
+ "attempted": 3879,
  "toolchain": {
   "go": "go version go1.26.11 linux/amd64",
   "uv": "uv 0.14.0 (x86_64-unknown-linux-gnu)",
@@ -21,6 +21,6 @@
   "elixir": "1.18.4",
   "os": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
   "cpus": "4",
-  "harness": "2"
+  "harness": "3"
  }
 }

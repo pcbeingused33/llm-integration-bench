@@ -20,6 +20,9 @@ on:
       redo:
         description: "Also run again the instances with these outcomes, comma separated"
         default: ""
+      per_shard:
+        description: "Instances in each parallel part"
+        default: "70"
       publish:
         description: "Commit the results"
         type: boolean
@@ -37,6 +40,7 @@ env:
   LANGS: ${{ inputs.langs || '' }}
   REPOS: ${{ inputs.repos || '' }}
   REDO: ${{ inputs.redo || '' }}
+  PER_SHARD: ${{ inputs.per_shard || '70' }}
 
 jobs:
   plan:
@@ -55,7 +59,7 @@ jobs:
           echo "corpus=$(git -C ../corpus rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           python3 -I scripts/score_fixes.py ../corpus scored.json
           python3 -I scripts/plan.py scored.json results/pool.jsonl \
-            --limit "$LIMIT" --langs "$LANGS" --repos "$REPOS" --redo "$REDO" >> "$GITHUB_OUTPUT"
+            --limit "$LIMIT" --langs "$LANGS" --repos "$REPOS" --redo "$REDO" --per-shard "$PER_SHARD" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
@@ -85,6 +89,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           CORPUS: ${{ needs.plan.outputs.corpus }}
+          BENCH_LOGS: ${{ github.workspace }}/logs
         run: |
           git init -q ../corpus && cd ../corpus
           git fetch -q --depth 1 https://github.com/pcbeingused33/merge-log-data "$CORPUS"
@@ -92,12 +97,19 @@ jobs:
           mkdir -p out
           python3 -I scripts/run_pool.py ../corpus scored.json "$BENCH_WORK" "out/shard-${SHARD%%/*}.jsonl" \
             --known results/pool.jsonl --limit "$LIMIT" --langs "$LANGS" --repos "$REPOS" --redo "$REDO" \
-            --shard "$SHARD" --workers 4 --deadline-min 150
+            --shard "$SHARD" --workers 3 --deadline-min 150
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: out-${{ strategy.job-index }}
           path: out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-${{ strategy.job-index }}
+          path: logs
+          retention-days: 7
+          if-no-files-found: ignore
 
   publish:
     needs: [plan, run]
