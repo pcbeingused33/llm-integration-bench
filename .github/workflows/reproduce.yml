@@ -95,9 +95,16 @@ jobs:
           git fetch -q --depth 1 https://github.com/pcbeingused33/merge-log-data "$CORPUS"
           git checkout -q FETCH_HEAD && cd -
           mkdir -p out
+          # a build that takes all the memory is killed on its own, instead of taking the machine with it
+          sudo mkdir -p /sys/fs/cgroup/bench
+          echo 13G | sudo tee /sys/fs/cgroup/bench/memory.max
+          echo $$ | sudo tee /sys/fs/cgroup/bench/cgroup.procs > /dev/null
+          code=0
           python3 -I scripts/run_pool.py ../corpus scored.json "$BENCH_WORK" "out/shard-${SHARD%%/*}.jsonl" \
             --known results/pool.jsonl --limit "$LIMIT" --langs "$LANGS" --repos "$REPOS" --redo "$REDO" \
-            --shard "$SHARD" --workers 3 --deadline-min 150
+            --shard "$SHARD" --workers 3 --deadline-min 150 || code=$?
+          grep -E '^(max|oom_kill) ' /sys/fs/cgroup/bench/memory.events
+          exit $code
       - uses: actions/upload-artifact@v4
         if: always()
         with:
