@@ -407,7 +407,12 @@ class Instance:
         runner.env.update(extra)
         self.runner, self.built_with = runner, None
         for argv in self.config.get("after") or []:
-            run(argv, cwd=self.dest, timeout=BUILD_T, env=runner.env)
+            run(argv, cwd=self.dest, timeout=2400, env=runner.env)
+        # `run_in`: tests of one package that only another one's configuration can run
+        for prefix, where in (self.config.get("run_in") or {}).items():
+            if tests[0].startswith(prefix):
+                moved = {os.path.relpath(t, runner.cwd or "."): os.path.relpath(t, where) for t in tests}
+                runner.argv, runner.cwd = [moved.get(a, a) for a in runner.argv], where
         self.rec.update(runner=runner.kind, cmd=runners.command(runner))
 
     def build(self, cwd, argv):

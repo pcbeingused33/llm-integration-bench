@@ -97,7 +97,7 @@ jobs:
           mkdir -p out
           python3 -I scripts/run_pool.py ../corpus scored.json "$BENCH_WORK" "out/shard-${SHARD%%/*}.jsonl" \
             --known results/pool.jsonl --limit "$LIMIT" --langs "$LANGS" --repos "$REPOS" --redo "$REDO" \
-            --shard "$SHARD" --workers 4 --deadline-min 150
+            --shard "$SHARD" --workers 3 --deadline-min 150
       - uses: actions/upload-artifact@v4
         if: always()
         with:

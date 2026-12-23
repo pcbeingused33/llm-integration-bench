@@ -72,6 +72,9 @@ run. The jobs that run third-party code have no secrets and cannot write to this
   it does not prove that the behaviour is the best one, although a maintainer accepted it.
 - **Mostly small.** Many fixes change fewer than 20 lines.
 - **Public.** A model trained after a fix was merged may have seen it.
+- **Environments age.** Dependencies are installed when an instance runs, so a package withdrawn from its
+  registry can stop one that used to work. It has happened to `opengeos/geoai`, whose installation needs
+  `overturemaps`.
 - **Not all of it is about language models.** Projects that use a model also have ordinary bugs. Those are
   kept and marked `"provider_facing": false`; the split is made by a classifier that agrees with hand
   labels in 55 of 60 cases.

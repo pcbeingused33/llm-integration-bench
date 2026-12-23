@@ -385,9 +385,10 @@ HEALABLE = {
     "regex": "regex", "chromadb": "chromadb", "weaviate": "weaviate-client", "qdrant_client": "qdrant-client",
     "pinecone": "pinecone", "pymilvus": "pymilvus", "elasticsearch": "elasticsearch", "opensearchpy": "opensearch-py",
     "pydantic_settings": "pydantic-settings", "mcp": "mcp", "neo4j": "neo4j", "pypdf": "pypdf", "nltk": "nltk",
-    "structlog": "structlog", "pytest_deepassert": "pytest-deepassert", "datasets": "datasets", "loguru": "loguru", "networkx": "networkx", "litellm": "litellm",
+    "structlog": "structlog", "pytest_deepassert": "pytest-deepassert", "datasets": "datasets", "greenlet": "greenlet",
+    "prometheus_client": "prometheus-client", "loguru": "loguru", "networkx": "networkx", "litellm": "litellm",
 }
-SAID_MISSING = re.compile(r"No module named '([A-Za-z0-9_]+)|\b(email)-validator is not installed")
+SAID_MISSING = re.compile(r"No module named '([A-Za-z0-9_]+)|\b(email)-validator is not installed|'(greenlet)' library is installed")
 PLUGINS = ["pytest", "pytest-asyncio", "pytest-xdist", "pytest-cov", "pytest-rerunfailures",
            "pytest-mock", "pytest-timeout"]
 
@@ -586,7 +587,7 @@ def run_pytest(r, dest):
             healed.append("$" + unset.group(1))
             continue
         mo = SAID_MISSING.search(out + " " + ev["why"])
-        top = (mo.group(1) or "email_validator") if mo else None
+        top = (mo.group(1) or mo.group(3) or "email_validator") if mo else None
         if top not in HEALABLE or top in healed:
             break
         run(["uv", "pip", "install", "-q", "--python", r.venv + "/bin/python", HEALABLE[top]],
@@ -962,7 +963,7 @@ def setup_jvm(dest, tests, cache):
                       "-Dcheckstyle.skip", "-Dspotless.check.skip", "-Dspotless.apply.skip", "-Denforcer.skip", "-Dfmt.skip"]
         if mod != root:
             argv += ["-pl", os.path.relpath(mod, root or "."), "-am"]
-        rep = os.path.join(dest, mod, "target", "surefire-reports", "TEST-*.xml")
+        rep = os.path.join(dest, mod, "target", "**", "TEST-*.xml")
         return True, "", Runner("maven", argv, {}, cwd=root, out=rep)
     root = nearest(dest, mod, ["gradlew"])
     if root is None:
@@ -1222,6 +1223,27 @@ def adapt(r, out, dest=""):
             re.search(r"Unsupported class file major version (6\d|55)", out):
         r.env["JAVA_HOME"] = older
         return True
+    renamed = r.kind == "gradle" and "not found in root project" in out and "-p" not in r.argv and \
+        next((a for a in r.argv if a.startswith(":") and a.endswith(":test")), None)
+    if renamed:  # the project goes by another name than its directory, where `test` still means it
+        i = r.argv.index(renamed)
+        r.argv[i:i + 1] = ["-p", renamed[1:-5].replace(":", "/"), "test"]
+        return True
+    newer = re.search(r"requires go >= (\d+\.\d+(?:\.\d+)?) \(running go", out)
+    if r.kind == "go test" and newer and "GOTOOLCHAIN" not in r.env:
+        r.env["GOTOOLCHAIN"] = "go" + newer.group(1) + (".0" if newer.group(1).count(".") == 1 else "")
+        return True
+    if r.kind == "minitest" and "cannot load such file" in out and "-I." not in r.argv:
+        r.argv[3:3] = ["-I."]
+        return True
+    if r.kind == "vitest" and "Cannot find package 'vite'" in out and "BENCH_VITE" not in r.env and not r.peers:
+        # a project that keeps peer dependencies out for good: the one vitest starts with, at its own range
+        r.env["BENCH_VITE"] = "1"
+        home = nearest(dest, r.cwd, ["node_modules/vitest/package.json"])
+        own = package_json(os.path.join(dest, home or "", "node_modules", "vitest"))
+        want = (own.get("peerDependencies") or {}).get("vite") or (own.get("dependencies") or {}).get("vite")
+        return bool(want) and run(["npm", "install", "--no-save", "--ignore-scripts", "--legacy-peer-deps", "--no-audit",
+                                   "--no-fund", f"vite@{want}"], cwd=os.path.join(dest, home or ""), timeout=SETUP_T, env=r.env)[0] == 0
     if r.kind == "gradle" and "Unknown command-line option '--tests'" in out:  # Android names its test task by variant
         i = next((i for i, a in enumerate(r.argv) if a.endswith(":test") or a == "test"), None)
         if i is not None:
@@ -1238,7 +1260,7 @@ def adapt(r, out, dest=""):
         r.argv += ["-t", path]
         return True
     # a sibling module that is only complete once packaged (shaded classes)
-    if r.kind == "maven" and "-am" in r.argv and "test" in r.argv and re.search(r"package \S+ does not exist", out):
+    if r.kind == "maven" and "-am" in r.argv and "test" in r.argv and re.search(r"package \S+ does not exist|module not found: ", out):
         r.argv[r.argv.index("test")] = "package"
         return True
     return False

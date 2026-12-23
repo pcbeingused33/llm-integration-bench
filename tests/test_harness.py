@@ -194,6 +194,25 @@ class Parsers(unittest.TestCase):
             (Path(d) / "test/testdata.py").write_text("X = 1\n")
             self.assertEqual(runners.pick_tests(d, ["test/testann.py", "test/testdata.py"])[2], ["test/testann.py"])
 
+    def test_adapt_runs_a_renamed_gradle_project_from_its_directory(self):
+        r = runners.Runner("gradle", ["sh", "gradlew", "--continue", ":a:b:test", "--tests", "*A"])
+        out = "Cannot locate tasks that match ':a:b:test' as project 'a' not found in root project 'x'."
+        self.assertTrue(runners.adapt(r, out))
+        self.assertEqual(r.argv[2:6], ["--continue", "-p", "a/b", "test"])
+        self.assertFalse(runners.adapt(r, out))
+
+    def test_adapt_takes_the_go_a_module_requires(self):
+        r = runners.Runner("go test", ["go", "test"])
+        out = "go: example.com/x@v1 requires go >= 1.27.4 (running go 1.27.3)"
+        self.assertTrue(runners.adapt(r, out))
+        self.assertEqual(r.env["GOTOOLCHAIN"], "go1.27.4")
+        self.assertFalse(runners.adapt(r, out))
+
+    def test_the_library_sqlalchemy_asks_for_can_be_installed(self):
+        mo = runners.SAID_MISSING.search("ValueError: ensure the Python 'greenlet' library is installed. In order to")
+        self.assertEqual(mo.group(3), "greenlet")
+        self.assertIn(mo.group(3), runners.HEALABLE)
+
     def test_a_file_that_does_not_load_is_not_a_failed_test(self):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "r.xml"
