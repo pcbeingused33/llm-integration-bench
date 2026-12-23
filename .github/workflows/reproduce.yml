@@ -32,7 +32,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: reproduce-${{ inputs.publish == false && github.run_id || 'publish' }}
+  # a scheduled run has no inputs, and an empty one counts as false
+  group: reproduce-${{ (github.event_name == 'schedule' || inputs.publish) && 'publish' || github.run_id }}
   cancel-in-progress: false
 
 env:
@@ -120,7 +121,7 @@ jobs:
 
   publish:
     needs: [plan, run]
-    if: ${{ always() && needs.plan.result == 'success' && needs.run.result != 'skipped' && inputs.publish != false }}
+    if: ${{ always() && needs.plan.result == 'success' && needs.run.result != 'skipped' && (github.event_name == 'schedule' || inputs.publish) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
