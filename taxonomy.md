@@ -21,10 +21,10 @@ One labeller (me), so the labels carry my judgement and the borderline cases (a 
 
 | Category | Fixes | Repos | Languages | Providers named in the title | Reproduced, of those attempted | Lint rules |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Provider API compatibility** | 594 | 136 | Go 197, Python 195, TypeScript 82 | Anthropic 160, OpenAI 134, Google 122 | 459 of 507 | LDL001, LDL002, LDL005, LDL008, LDL009, LDL012 |
-| **Streaming and tool calls** | 347 | 103 | Go 129, Python 91, TypeScript 48 | OpenAI 91, Anthropic 55, Google 36 | 295 of 323 | LDL010, LDL011 |
-| **Token usage and cost** | 226 | 100 | Python 85, Go 55, TypeScript 35 | Google 49, Anthropic 46, OpenAI 39 | 154 of 178 | LDL013, LDL015, LDL016 |
-| **Retired model defaults** | 200 | 118 | Python 101, TypeScript 39, Go 33 | Anthropic 80, Google 59, OpenAI 45 | 103 of 126 | LDL007 |
+| **Provider API compatibility** | 594 | 136 | Go 197, Python 195, TypeScript 82 | Anthropic 160, OpenAI 134, Google 122 | 460 of 507 | LDL001, LDL002, LDL005, LDL008, LDL009, LDL012 |
+| **Streaming and tool calls** | 347 | 103 | Go 129, Python 91, TypeScript 48 | OpenAI 91, Anthropic 55, Google 36 | 296 of 323 | LDL010, LDL011 |
+| **Token usage and cost** | 226 | 100 | Python 85, Go 55, TypeScript 35 | Google 49, Anthropic 46, OpenAI 39 | 155 of 178 | LDL013, LDL015, LDL016 |
+| **Retired model defaults** | 200 | 118 | Python 101, TypeScript 39, Go 33 | Anthropic 80, Google 59, OpenAI 45 | 105 of 126 | LDL007 |
 | **RAG and vector stores** | 137 | 46 | Python 67, C# 25, Go 17 | Cohere 10, OpenAI 10, Google 9 | 102 of 121 | - |
 | **Errors, retries and limits** | 68 | 43 | Python 26, Go 18, TypeScript 13 | Anthropic 11, OpenAI 10, Google 7 | 57 of 63 | LDL014, LDL017, LDL018 |
 | **Parsing and validation** | 41 | 31 | Python 20, Go 12, C# 3 | OpenAI 4, Anthropic 2, Ollama / local 2 | 36 of 38 | LDL003 |
