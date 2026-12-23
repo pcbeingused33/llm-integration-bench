@@ -25,5 +25,6 @@
  "Eventual-Inc/Daft": {"after": [["sh", "-c", "uv pip install -q --python .venv/bin/python maturin && VIRTUAL_ENV=$PWD/.venv .venv/bin/maturin develop --uv"]]},
  "goauthentik/authentik": {"env": {"AUTHENTIK_SECRET_KEY": "bench-0000000000000000000000000000", "AUTHENTIK_POSTGRESQL__HOST": "127.0.0.1", "AUTHENTIK_POSTGRESQL__USER": "postgres", "AUTHENTIK_POSTGRESQL__PASSWORD": "bench", "AUTHENTIK_POSTGRESQL__NAME": "postgres"}},
  "microsoft/waza": {"exclusive": true},
- "flipt-io/flipt": {"exclusive": true}
+ "flipt-io/flipt": {"exclusive": true},
+ "scylladb/java-driver": {"after": [["sh", "-c", "perl -0pi -e 's{\\s*<dependency>\\s*<groupId>org.apache.maven.surefire</groupId>\\s*<artifactId>surefire-testng</artifactId>.*?</dependency>}{}s' core/pom.xml"]]}
 }
