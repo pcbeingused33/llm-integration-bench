@@ -1,9 +1,9 @@
 {
- "date": "2026-12-23",
- "corpus_commit": "a718224aab97f997a4d1efe3505a66a10e816ec6",
- "fixes_with_code": 4600,
- "usable": 4006,
- "attempted": 4006,
+ "date": "2026-12-24",
+ "corpus_commit": "9b3b452b71bb944d9c226ec4898b69dce9c7bead",
+ "fixes_with_code": 4722,
+ "usable": 4112,
+ "attempted": 4112,
  "toolchain": {
   "go": "go version go1.26.11 linux/amd64",
   "uv": "uv 0.14.0 (x86_64-unknown-linux-gnu)",
@@ -19,7 +19,7 @@
   "mvn": "Apache Maven 3.10.2 (61b8bc355f4c4325463c22aa9afe4e7811a290f8)",
   "php": "PHP 8.4.28 (cli) (built: Nov 19 2026 20:03:32) (NTS)",
   "elixir": "1.18.4",
-  "os": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "os": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
   "cpus": "4",
   "harness": "3"
  }

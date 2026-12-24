@@ -6,14 +6,14 @@ request that the maintainers of an open source project merged, with a test that 
 and passes with it.
 
 <!-- figures -->
-_Updated 2026-12-23._
+_Updated 2026-12-24._
 
 |  |  |
 | --- | --- |
-| Runnable instances | **3,385** of 4,006 merged fixes attempted (84%) |
-| Provider-facing | 1,272 |
-| Repositories | 538 |
-| Languages | Python 1,111, Go 965, TypeScript 722, Ruby 158, C# 152, Java 108, PHP 90, Rust 51, Kotlin 14, Elixir 14 |
+| Runnable instances | **3,475** of 4,112 merged fixes attempted (85%) |
+| Provider-facing | 1,302 |
+| Repositories | 544 |
+| Languages | Python 1,142, Go 1,002, TypeScript 738, Ruby 158, C# 153, Java 112, PHP 90, Rust 52, Kotlin 14, Elixir 14 |
 
 Models on 98 provider-facing bugs merged since 1 December 2026, reading and editing only, one attempt:
 
