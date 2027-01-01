@@ -1,9 +1,9 @@
 {
- "date": "2026-12-31",
- "corpus_commit": "7bd77ac1eba33494a47ae24397b2f7d1973598d4",
- "fixes_with_code": 5323,
- "usable": 4635,
- "attempted": 4635,
+ "date": "2027-01-01",
+ "corpus_commit": "a240b3a79c7f103fab4a70c86e2def87bda17847",
+ "fixes_with_code": 5376,
+ "usable": 4683,
+ "attempted": 4683,
  "toolchain": {
   "go": "go version go1.26.11 linux/amd64",
   "uv": "uv 0.14.0 (x86_64-unknown-linux-gnu)",
